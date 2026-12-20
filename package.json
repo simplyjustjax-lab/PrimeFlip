@@ -6,7 +6,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "mkdir -p dist && cp index.html firebase-config.js shopify-config.js primeflip-shopify.js dist/",
+    "build": "mkdir -p dist && cp index.html firebase-config.js shopify-config.js primeflip-shopify.js primeflip-mark.svg dist/",
     "start:api": "node api/server.mjs",
     "test": "node --test"
   }

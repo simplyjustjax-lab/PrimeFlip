@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="primeflip-mark.svg">
 <title>PrimeFlip — Find it. Flip it.</title>
 <style>
 :root{--lav:#e9ddff;--lav2:#d8c2ff;--purple:#8154c7;--ink:#17131e;--muted:#746d7e;--line:#211d27;--paper:#fff;--bg:#faf8fd}
@@ -10,7 +11,7 @@
 button,input,select,textarea{font:inherit}input,select,textarea{color:#17131e}input::placeholder,textarea::placeholder{color:#746d7e;opacity:1}button{cursor:pointer}
 .layout{display:grid;grid-template-columns:238px minmax(0,1fr);column-gap:30px;min-height:100vh}
 .sidebar{background:#fff;border-right:2px solid var(--line);padding:25px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;z-index:4}
-.brand{font-size:25px;font-weight:950;letter-spacing:-1.6px;margin:3px 7px 7px}.brand span{color:#8b5bd1}.tagline{font-size:11px;letter-spacing:2px;color:var(--muted);margin:0 7px 30px}
+.brand{display:flex;align-items:center;gap:8px;font-size:25px;font-weight:950;letter-spacing:-1.6px;margin:3px 7px 7px}.brand img{display:block;width:40px;height:40px;flex:none}.brand-name{color:var(--ink)}.brand-name span{color:#8b5bd1}.tagline{font-size:11px;letter-spacing:2px;color:var(--muted);margin:0 7px 30px}
 .navlabel{font-size:10px;font-weight:800;letter-spacing:1.7px;color:#938a9e;margin:16px 10px 9px}
 .nav{display:flex;align-items:center;gap:12px;padding:12px 13px;border:1.5px solid transparent;border-radius:12px;color:#494252;text-decoration:none;font-weight:650;margin:3px 0;cursor:pointer}
 .nav:hover,.nav.active{background:var(--lav);border-color:var(--line);color:var(--ink)}.nav .ico{width:20px;text-align:center;font-size:17px}
@@ -149,7 +150,7 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
 <div class="layout">
 <aside class="sidebar">
   <div>
-    <div class="brand">Prime<span>Flip</span></div>
+    <div class="brand"><img src="primeflip-mark.svg" alt=""><span class="brand-name">Prime<span>Flip</span></span></div>
     <div class="tagline">FIND IT. FLIP IT.</div>
   </div>
   <nav>
