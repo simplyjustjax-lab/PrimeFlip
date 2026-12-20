@@ -776,7 +776,7 @@
 
   function openSell() {
     if (!signedInUser) {
-      window.showMessage("Sign in with Firebase before submitting a seller listing.");
+      window.showMessage("Please sign in to your account before submitting a seller listing.");
       return;
     }
     showSellForm();
