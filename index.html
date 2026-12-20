@@ -495,7 +495,7 @@ function openMessageComposer(seller,product){
 function openAuth(){
  document.getElementById('modalTitle').textContent='Welcome to PrimeFlip';
  document.getElementById('modalText').textContent=firebaseAuth?'Sign in securely with Google. Your listings and profiles remain local previews until a database is connected.':'Google sign-in needs OAuth setup and a verified domain before it can securely authenticate users.';
- document.getElementById('modalFields').innerHTML='<div class="auth-buttons"><button type="button" onclick="signInWithGoogle()">G Continue with Google</button><button type="button" onclick="showMessage(\'Facebook sign-in needs Meta app setup and a secure backend before it can authenticate users.\')">f Continue with Facebook</button></div><p style="font-size:12px;color:#746d7e">Already created a seller listing? Use your seller name and PIN to open My Listings.</p><button class="secondary" type="button" onclick="closeModal();openSellerLogin()">Use seller PIN instead</button>';
+ document.getElementById('modalFields').innerHTML='<div class="auth-buttons"><button type="button" onclick="signInWithGoogle()">G Continue with Google</button><button type="button" onclick="showMessage(\'Facebook sign-in needs Meta app setup and a secure backend before it can authenticate users.\')">f Continue with Facebook</button></div>';
  document.getElementById('modalAction').textContent='Close';document.getElementById('modalAction').onclick=closeModal;document.getElementById('overlay').style.display='flex';
 }
 function renderProfile(){
