@@ -32,4 +32,12 @@ Signing in only authenticates the user. This static preview does not save listin
 
 ## Payments
 
-Checkout intentionally remains a non-functional preview and does not collect card details. Real marketplace payments require a payment provider account, server-side order creation and webhook handling, seller onboarding/verification, and payout configuration. Provider test mode may be free, but real transactions and some seller/payout services carry fees; do not enable live payments until those pieces and the business policies are ready.
+Checkout redirects customers to your Shopify-hosted checkout. To enable it:
+
+1. In Shopify Admin, add the products and variants that PrimeFlip should sell.
+2. Create a Shopify app with Storefront API access, enable the cart/storefront permissions required to create carts, and copy its **public Storefront API access token**.
+3. Add repository **Variables** `SHOPIFY_STORE_DOMAIN` (for example, `your-store.myshopify.com`) and `SHOPIFY_STOREFRONT_ACCESS_TOKEN`. Never use an Admin API access token here.
+4. For each PrimeFlip listing, set the matching Shopify variant ID. Shopify's product data, price, inventory, and checkout are authoritative; the price shown in the preview listing is not used to charge customers.
+5. Redeploy and test with Shopify's test payment mode before accepting live payments.
+
+The Storefront API token is public and is delivered to the browser. Restrict its permissions to what the storefront needs. This integration is for one Shopify store; it does not split proceeds between independent marketplace sellers or create seller payouts. Shopify checkout collects payment details on Shopify, not PrimeFlip.

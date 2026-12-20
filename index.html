@@ -170,7 +170,7 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
   </section>
   <section class="cart-page" id="cartPage" style="display:none">
     <div class="cart-heading"><div class="eyebrow">YOUR PrimeFlip BAG</div><h1>My Cart</h1><p>Everything you're thinking about taking home, all in one place.</p></div>
-    <div class="cart-layout"><div class="cart-list" id="cartItems"></div><aside class="cart-summary"><h3>Order summary</h3><div style="display:flex;justify-content:space-between;color:var(--muted);font-size:13px"><span>Items</span><span id="cartItemCount">0</span></div><div class="cart-total"><span>Subtotal</span><span id="cartSubtotal">$0.00</span></div><button class="primary" onclick="startSecureCheckout()">Continue to secure checkout</button><p class="checkout-note">Secure payment provider setup is required before payments can be accepted. No card details are collected on this preview site.</p><button class="secondary" style="width:100%;margin-top:9px" onclick="setView('shop')">Continue shopping</button></aside></div>
+    <div class="cart-layout"><div class="cart-list" id="cartItems"></div><aside class="cart-summary"><h3>Order summary</h3><div style="display:flex;justify-content:space-between;color:var(--muted);font-size:13px"><span>Items</span><span id="cartItemCount">0</span></div><div class="cart-total"><span>Subtotal</span><span id="cartSubtotal">$0.00</span></div><button class="primary" id="checkoutButton" onclick="startSecureCheckout()">Continue to Shopify checkout</button><p class="checkout-note">Payment is completed on Shopify. This preview does not collect or store card details. Prices and availability are confirmed by the Shopify store.</p><button class="secondary" style="width:100%;margin-top:9px" onclick="setView('shop')">Continue shopping</button></aside></div>
   </section>
   <section class="profile-page" id="profilePage">
     <div class="section-head"><h2>Seller profile</h2><button class="text-btn" onclick="openProfileEditor()">Edit profile ✎</button></div>
@@ -185,6 +185,7 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
 </div>
 <div class="overlay" id="overlay"><div class="modal"><h2 id="modalTitle">PrimeFlip</h2><p id="modalText"></p><div id="modalFields"></div><div class="modal-actions"><button class="secondary" onclick="closeModal()">Close</button><button class="primary" id="modalAction" onclick="closeModal()">Done</button></div></div></div>
 <script src="firebase-config.js"></script>
+<script src="shopify-config.js"></script>
 <script>
 
 let items=[],cart=[],saved=[],category="All",typeCategory="All",view="home",selectedSeller="",ownerSeller="",publicProfileSeller="",sellerProfiles={};
@@ -366,6 +367,9 @@ function openSell(){
  <label for="sellerPin" style="display:block;font-size:12px;font-weight:800;margin:4px 0">Seller access PIN (keep it private)</label>
  <input id="sellerPin" type="password" inputmode="numeric" minlength="6" maxlength="12" placeholder="Create a 6–12 digit PIN" required>
  <input id="sellPrice" type="number" min="0.01" step="0.01" placeholder="Price ($)">
+ <label for="shopifyVariantId" style="display:block;font-size:12px;font-weight:800;margin:4px 0">Shopify variant ID (required for checkout)</label>
+ <input id="shopifyVariantId" maxlength="120" placeholder="Paste this item’s Shopify variant ID">
+ <div class="upload-help">Use the variant ID for the matching product in your Shopify store. Shopify controls the checkout price.</div>
  <label for="sellCat" style="display:block;font-size:12px;font-weight:800;margin:4px 0">Shopping category (required)</label><select id="sellCat" required><option value="">Choose a category</option><option value="Mens">Men’s</option><option value="Womens">Women’s</option><option value="Kids">Kids</option><option value="Teens">Teens</option></select>
  <label for="sellType" style="display:block;font-size:12px;font-weight:800;margin:4px 0">Item type (required)</label>
  <select id="sellType" required><option value="">Choose an item type</option><option>Electronics</option><option>Shorts</option><option>Jeans</option><option>Shoes</option><option>Shirts</option><option>Accessories</option><option>Other</option></select>
@@ -379,7 +383,7 @@ function openSell(){
  <label class="safety-check"><input id="confirmSafe" type="checkbox"> I will not ask buyers to pay with gift cards, crypto, or off-platform transfers.</label>`;
  document.getElementById('modalAction').textContent="Preview listing";
  document.getElementById('modalAction').onclick=()=>{
-  const n=document.getElementById('sellName').value.trim(),seller=document.getElementById('sellerName').value.trim(),pin=document.getElementById('sellerPin').value.trim(),p=Number(document.getElementById('sellPrice').value),c=document.getElementById('sellCat').value,t=document.getElementById('sellType').value,file=document.getElementById('sellPhoto').files[0];
+  const n=document.getElementById('sellName').value.trim(),seller=document.getElementById('sellerName').value.trim(),pin=document.getElementById('sellerPin').value.trim(),p=Number(document.getElementById('sellPrice').value),shopifyVariantId=document.getElementById('shopifyVariantId').value.trim(),c=document.getElementById('sellCat').value,t=document.getElementById('sellType').value,file=document.getElementById('sellPhoto').files[0];
   if(!n||!Number.isFinite(p)||p<=0){showMessage('Please enter an item name and a price greater than $0.');return;}
   if(!seller){showMessage('Please enter a seller or shop name.');return;}
   if(!/^\d{6,12}$/.test(pin)){showMessage('Create a private PIN with 6 to 12 digits. Use the same PIN for your future listings.');return;}
@@ -390,7 +394,7 @@ function openSell(){
   if(file.size>8*1024*1024){showMessage('Please choose an image smaller than 8 MB.');return;}
   if(!document.getElementById('confirmOwn').checked||!document.getElementById('confirmAccurate').checked||!document.getElementById('confirmSafe').checked){showMessage('Please confirm all three seller safety statements before continuing.');return;}
   const reader=new FileReader();
-  reader.onload=()=>{items.unshift({id:Date.now(),name:n,seller:seller,sellerPin:pin,cat:c,type:t,price:p,condition:'Photo added',emoji:'📦',photo:reader.result});ownerSeller=seller;category='All';typeCategory='All';view='myListings';document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view==='myListings'));closeModal();render();};
+  reader.onload=()=>{items.unshift({id:Date.now(),name:n,seller:seller,sellerPin:pin,shopifyVariantId,cat:c,type:t,price:p,condition:'Photo added',emoji:'📦',photo:reader.result});ownerSeller=seller;category='All';typeCategory='All';view='myListings';document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view==='myListings'));closeModal();render();};
   reader.readAsDataURL(file);
  };
  const photoInput=document.getElementById('sellPhoto');
@@ -408,15 +412,72 @@ function openSellerLogin(){
 function editListing(id){
  const item=items.find(x=>x.id===id);if(!item||item.seller.toLowerCase()!==ownerSeller.toLowerCase())return;
  document.getElementById('modalTitle').textContent='Edit your listing';document.getElementById('modalText').textContent='Update the details for your product.';
- document.getElementById('modalFields').innerHTML=`<input id="editName" maxlength="70" value="${escapeHTML(item.name)}" placeholder="Item name"><input id="editPrice" type="number" min="0.01" step="0.01" value="${item.price}" placeholder="Price"><select id="editCat"><option value="Mens">Men’s</option><option value="Womens">Women’s</option><option value="Kids">Kids</option><option value="Teens">Teens</option></select><select id="editType"><option>Electronics</option><option>Shorts</option><option>Jeans</option><option>Shoes</option><option>Shirts</option><option>Accessories</option><option>Other</option></select>`;
- document.getElementById('editCat').value=item.cat;document.getElementById('editType').value=item.type||'Other';document.getElementById('modalAction').textContent='Save changes';document.getElementById('modalAction').onclick=()=>{const name=document.getElementById('editName').value.trim(),price=Number(document.getElementById('editPrice').value);if(!name||!Number.isFinite(price)||price<=0){showMessage('Enter an item name and a valid price.');return;}item.name=name;item.price=price;item.cat=document.getElementById('editCat').value;item.type=document.getElementById('editType').value;closeModal();render();};document.getElementById('overlay').style.display='flex';
+ document.getElementById('modalFields').innerHTML=`<input id="editName" maxlength="70" value="${escapeHTML(item.name)}" placeholder="Item name"><input id="editPrice" type="number" min="0.01" step="0.01" value="${item.price}" placeholder="Price"><label for="editShopifyVariantId" style="display:block;font-size:12px;font-weight:800;margin:4px 0">Shopify variant ID</label><input id="editShopifyVariantId" maxlength="120" value="${escapeHTML(item.shopifyVariantId||'')}" placeholder="Matching Shopify variant ID"><select id="editCat"><option value="Mens">Men’s</option><option value="Womens">Women’s</option><option value="Kids">Kids</option><option value="Teens">Teens</option></select><select id="editType"><option>Electronics</option><option>Shorts</option><option>Jeans</option><option>Shoes</option><option>Shirts</option><option>Accessories</option><option>Other</option></select>`;
+ document.getElementById('editCat').value=item.cat;document.getElementById('editType').value=item.type||'Other';document.getElementById('modalAction').textContent='Save changes';document.getElementById('modalAction').onclick=()=>{const name=document.getElementById('editName').value.trim(),price=Number(document.getElementById('editPrice').value);if(!name||!Number.isFinite(price)||price<=0){showMessage('Enter an item name and a valid price.');return;}item.name=name;item.price=price;item.shopifyVariantId=document.getElementById('editShopifyVariantId').value.trim();item.cat=document.getElementById('editCat').value;item.type=document.getElementById('editType').value;closeModal();render();};document.getElementById('overlay').style.display='flex';
 }
 function removeListing(id){const item=items.find(x=>x.id===id);if(!item||item.seller.toLowerCase()!==ownerSeller.toLowerCase())return;document.getElementById('modalTitle').textContent='Remove listing?';document.getElementById('modalText').textContent='This removes the product from this preview marketplace.';document.getElementById('modalFields').innerHTML='';document.getElementById('modalAction').textContent='Remove product';document.getElementById('modalAction').onclick=()=>{items=items.filter(x=>x.id!==id);cart=cart.filter(x=>x!==id);saved=saved.filter(x=>x!==id);closeModal();render();};document.getElementById('overlay').style.display='flex';
 }
 
 function openPublicProfile(name){publicProfileSeller=name;view='profile';document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view==='sellers'));render();window.scrollTo({top:0,behavior:'smooth'});}
-function startSecureCheckout(){
- showMessage('Secure checkout is not connected yet. PrimeFlip needs a payment provider, server-side order processing, and verified seller payouts before customers can be charged. This preview does not collect or store card details.');
+async function startSecureCheckout(){
+ const config=window.PRIMEFLIP_SHOPIFY_CONFIG;
+ if(!config?.storeDomain||!config?.storefrontAccessToken){
+  showMessage('Shopify checkout is not configured yet. Add the Shopify store domain and a public Storefront API access token to the repository variables, then redeploy.');
+  return;
+ }
+ const cartItems=items.filter(item=>cart.includes(item.id));
+ if(!cartItems.length){
+  showMessage('Your cart is empty. Add a Shopify-linked item before checking out.');
+  return;
+ }
+ const missingVariant=cartItems.find(item=>!item.shopifyVariantId);
+ if(missingVariant){
+  showMessage(`“${missingVariant.name}” is not linked to a Shopify product variant yet. Edit the listing and add the matching Shopify variant ID.`);
+  return;
+ }
+ const storeDomain=String(config.storeDomain).trim().toLowerCase().replace(/^https?:\/\//,'').replace(/\/+$/,'');
+ if(!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(storeDomain)){
+  showMessage('The Shopify store domain is invalid. Use your-store.myshopify.com without https:// or a path.');
+  return;
+ }
+ const lines=[];
+ for(const item of cartItems){
+  const variant=String(item.shopifyVariantId).trim();
+  const merchandiseId=/^\d+$/.test(variant)?`gid://shopify/ProductVariant/${variant}`:variant;
+  if(!/^gid:\/\/shopify\/ProductVariant\/\d+$/.test(merchandiseId)){
+   showMessage(`“${item.name}” has an invalid Shopify variant ID. Use the numeric variant ID or a Shopify ProductVariant ID.`);
+   return;
+  }
+  lines.push({merchandiseId,quantity:1});
+ }
+ const button=document.getElementById('checkoutButton');
+ if(button)button.disabled=true;
+ if(button)button.textContent='Opening Shopify checkout…';
+ try{
+  const response=await fetch(`https://${storeDomain}/api/2026-10/graphql.json`,{
+   method:'POST',
+   headers:{'Content-Type':'application/json','X-Shopify-Storefront-Access-Token':config.storefrontAccessToken},
+   body:JSON.stringify({
+    query:'mutation CartCreate($input: CartInput!) { cartCreate(input: $input) { cart { checkoutUrl } userErrors { field message } } }',
+    variables:{input:{lines}}
+   })
+  });
+  const payload=await response.json();
+  if(!response.ok)throw new Error(`Shopify returned HTTP ${response.status}.`);
+  if(payload.errors?.length)throw new Error(payload.errors.map(error=>error.message).join('; '));
+  const cartResult=payload.data?.cartCreate;
+  if(cartResult?.userErrors?.length)throw new Error(cartResult.userErrors.map(error=>error.message).join('; '));
+  const checkoutUrl=cartResult?.cart?.checkoutUrl;
+  if(!checkoutUrl)throw new Error('Shopify did not return a checkout URL.');
+  const destination=new URL(checkoutUrl);
+  if(destination.protocol!=='https:')throw new Error('Shopify returned an insecure checkout URL.');
+  window.location.assign(destination.href);
+ }catch(error){
+  console.error('Shopify checkout could not be created.',error);
+  showMessage(`Could not start Shopify checkout: ${error.message||'Unexpected error'}. Check that the Storefront API is enabled and the token has cart permissions.`);
+ }finally{
+  if(button){button.disabled=false;button.textContent='Continue to Shopify checkout';}
+ }
 }
 function messageSeller(id){const item=items.find(x=>x.id===id);if(!item)return;openMessageComposer(item.seller,item.name);}
 function messageSellerByName(name){openMessageComposer(name,'');}

@@ -35,6 +35,18 @@ jobs:
             appId: "${FIREBASE_APP_ID}"
           };
           EOF
+      - name: Configure Shopify Storefront API values
+        shell: bash
+        env:
+          SHOPIFY_STORE_DOMAIN: ${{ vars.SHOPIFY_STORE_DOMAIN }}
+          SHOPIFY_STOREFRONT_ACCESS_TOKEN: ${{ vars.SHOPIFY_STOREFRONT_ACCESS_TOKEN }}
+        run: |
+          cat > shopify-config.js <<EOF
+          window.PRIMEFLIP_SHOPIFY_CONFIG = {
+            storeDomain: "${SHOPIFY_STORE_DOMAIN}",
+            storefrontAccessToken: "${SHOPIFY_STOREFRONT_ACCESS_TOKEN}"
+          };
+          EOF
       - name: Build
         run: npm run build
       - name: Upload Pages artifact
