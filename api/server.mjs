@@ -1,0 +1,442 @@
+import { createServer } from "node:http";
+import { createVerify } from "node:crypto";
+import { pathToFileURL } from "node:url";
+
+const BODY_LIMIT = 12 * 1024 * 1024;
+const IMAGE_LIMIT = 8 * 1024 * 1024;
+const SHOPIFY_VERSION = process.env.SHOPIFY_ADMIN_API_VERSION || "2026-10";
+const ALLOWED_CATEGORIES = new Set(["Mens", "Womens", "Kids", "Teens"]);
+const ALLOWED_ITEM_TYPES = new Set([
+  "Electronics",
+  "Shorts",
+  "Jeans",
+  "Shoes",
+  "Shirts",
+  "Accessories",
+  "Other",
+]);
+const IMAGE_TYPES = {
+  "image/jpeg": { extension: ".jpg", magic: (bytes) => bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && bytes.at(-2) === 0xff && bytes.at(-1) === 0xd9 },
+  "image/png": { extension: ".png", magic: (bytes) =>
+    bytes.length >= 33 &&
+    bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) &&
+    bytes.toString("ascii", 12, 16) === "IHDR" &&
+    bytes.subarray(-12).equals(Buffer.from([0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130])) },
+  "image/webp": { extension: ".webp", magic: (bytes) =>
+    bytes.length >= 20 &&
+    bytes.toString("ascii", 0, 4) === "RIFF" &&
+    bytes.readUInt32LE(4) + 8 === bytes.length &&
+    bytes.toString("ascii", 8, 12) === "WEBP" &&
+    ["VP8 ", "VP8L", "VP8X"].includes(bytes.toString("ascii", 12, 16)) },
+};
+
+let signingKeys = null;
+let signingKeysExpiresAt = 0;
+
+export class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function boundedText(value, field, maxLength, required = true) {
+  if (typeof value !== "string") {
+    if (!required && (value === undefined || value === null)) return "";
+    throw new HttpError(400, `${field} is required.`);
+  }
+  const text = value.trim();
+  if ((!text && required) || text.length > maxLength) {
+    throw new HttpError(400, `${field} must be ${required ? "non-empty and " : ""}at most ${maxLength} characters.`);
+  }
+  return text;
+}
+
+export function validateListingInput(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new HttpError(400, "A listing object is required.");
+  }
+  const title = boundedText(input.title, "Title", 70);
+  if (title.length < 3) throw new HttpError(400, "Title must be at least 3 characters.");
+  const description = boundedText(input.description, "Description", 2000);
+  if (description.length < 5) throw new HttpError(400, "Description must be at least 5 characters.");
+  const sellerName = boundedText(input.sellerName, "Seller name", 60);
+  const category = boundedText(input.category, "Category", 20);
+  const itemType = boundedText(input.itemType, "Item type", 30);
+  if (!ALLOWED_CATEGORIES.has(category)) throw new HttpError(400, "Choose a valid product category.");
+  if (!ALLOWED_ITEM_TYPES.has(itemType)) throw new HttpError(400, "Choose a valid item type.");
+  if (typeof input.price !== "string" && typeof input.price !== "number") {
+    throw new HttpError(400, "A valid price is required.");
+  }
+  const priceText = String(input.price).trim();
+  if (!/^(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?$/.test(priceText)) {
+    throw new HttpError(400, "Price must be a positive amount with no more than two decimal places.");
+  }
+  const price = Number(priceText);
+  if (!Number.isFinite(price) || price <= 0 || price > 999999.99) {
+    throw new HttpError(400, "Price must be between 0.01 and 999,999.99.");
+  }
+  const image = decodeImage(input.imageDataUrl);
+  return { title, description, sellerName, category, itemType, price: price.toFixed(2), image };
+}
+
+function decodeImage(dataUrl) {
+  if (typeof dataUrl !== "string") throw new HttpError(400, "A product photo is required.");
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (!match) throw new HttpError(400, "Upload a valid JPEG, PNG, or WebP product photo.");
+  const [, mimeType, encoded] = match;
+  const bytes = Buffer.from(encoded, "base64");
+  if (!bytes.length || bytes.length > IMAGE_LIMIT) throw new HttpError(400, "Product photos must be smaller than 8 MB.");
+  const type = IMAGE_TYPES[mimeType];
+  if (!type.magic(bytes)) throw new HttpError(400, "The uploaded photo contents do not match its image format.");
+  return { bytes, mimeType, filename: `primeflip-${Date.now()}${type.extension}` };
+}
+
+function config() {
+  const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
+  const storeDomain = process.env.SHOPIFY_STORE_DOMAIN?.trim().toLowerCase();
+  const adminToken = process.env.SHOPIFY_ADMIN_ACCESS_TOKEN?.trim();
+  if (!projectId || !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(storeDomain || "") || !adminToken) {
+    throw new HttpError(503, "The secure listing service is not configured.");
+  }
+  if (!/^20\d{2}-(01|04|07|10)$/.test(SHOPIFY_VERSION)) {
+    throw new HttpError(503, "The configured Shopify Admin API version is invalid.");
+  }
+  return { projectId, storeDomain, adminToken };
+}
+
+function decodeJwtPart(part) {
+  try {
+    return JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
+  } catch {
+    throw new HttpError(401, "Sign in again to continue.");
+  }
+}
+
+async function getFirebaseSigningKeys() {
+  if (signingKeys && Date.now() < signingKeysExpiresAt) return signingKeys;
+  const response = await fetch("https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com");
+  if (!response.ok) throw new HttpError(503, "Sign-in verification is temporarily unavailable.");
+  const keys = await response.json();
+  const maxAge = Number(response.headers.get("cache-control")?.match(/max-age=(\d+)/)?.[1] || 300);
+  signingKeys = keys;
+  signingKeysExpiresAt = Date.now() + Math.min(maxAge, 21600) * 1000;
+  return keys;
+}
+
+export async function verifyFirebaseIdToken(token, projectId, now = Math.floor(Date.now() / 1000)) {
+  if (typeof token !== "string" || token.length > 8192) throw new HttpError(401, "Sign in to continue.");
+  const parts = token.split(".");
+  if (parts.length !== 3) throw new HttpError(401, "Sign in again to continue.");
+  const header = decodeJwtPart(parts[0]);
+  const claims = decodeJwtPart(parts[1]);
+  if (header.alg !== "RS256" || typeof header.kid !== "string") throw new HttpError(401, "Sign in again to continue.");
+  const issuer = `https://securetoken.google.com/${projectId}`;
+  if (claims.aud !== projectId || claims.iss !== issuer ||
+      typeof claims.sub !== "string" || !claims.sub || claims.sub.length > 128 ||
+      !Number.isInteger(claims.exp) || claims.exp <= now ||
+      !Number.isInteger(claims.iat) || claims.iat > now + 60 ||
+      !Number.isInteger(claims.auth_time) || claims.auth_time > now + 60) {
+    throw new HttpError(401, "Your sign-in is invalid or expired. Sign in again.");
+  }
+  const keys = await getFirebaseSigningKeys();
+  const certificate = keys[header.kid];
+  if (!certificate) {
+    signingKeysExpiresAt = 0;
+    throw new HttpError(401, "Your sign-in could not be verified. Sign in again.");
+  }
+  const verifier = createVerify("RSA-SHA256");
+  verifier.update(`${parts[0]}.${parts[1]}`);
+  verifier.end();
+  if (!verifier.verify(certificate, Buffer.from(parts[2], "base64url"))) {
+    throw new HttpError(401, "Your sign-in could not be verified. Sign in again.");
+  }
+  return { uid: claims.sub };
+}
+
+async function readJson(request) {
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of request) {
+    length += chunk.length;
+    if (length > BODY_LIMIT) throw new HttpError(413, "The listing request is too large.");
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new HttpError(400, "The listing request is not valid JSON.");
+  }
+}
+
+async function shopifyRequest(query, variables) {
+  const { storeDomain, adminToken } = config();
+  const response = await fetch(`https://${storeDomain}/admin/api/${SHOPIFY_VERSION}/graphql.json`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Shopify-Access-Token": adminToken,
+    },
+    body: JSON.stringify({ query, variables }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.errors?.length || !payload?.data) {
+    console.error("Shopify Admin API request failed.", { status: response.status, errors: payload?.errors });
+    throw new HttpError(502, "Shopify could not complete the request. Check the store app permissions and try again.");
+  }
+  return payload.data;
+}
+
+async function uploadProductImage(image, title) {
+  const data = await shopifyRequest(
+    `mutation PrimeFlipStageImage($input: [StagedUploadInput!]!) {
+      stagedUploadsCreate(input: $input) {
+        stagedTargets { url resourceUrl parameters { name value } }
+        userErrors { field message }
+      }
+    }`,
+    {
+      input: [{
+        resource: "IMAGE",
+        filename: image.filename,
+        mimeType: image.mimeType,
+        httpMethod: "POST",
+        fileSize: String(image.bytes.length),
+      }],
+    },
+  );
+  const result = data.stagedUploadsCreate;
+  if (result.userErrors?.length || !result.stagedTargets?.[0]) {
+    throw new HttpError(502, "Shopify could not prepare the product photo upload.");
+  }
+  const target = result.stagedTargets[0];
+  const uploadUrl = new URL(target.url);
+  if (uploadUrl.protocol !== "https:") throw new HttpError(502, "Shopify returned an invalid image upload target.");
+  const form = new FormData();
+  for (const parameter of target.parameters) form.append(parameter.name, parameter.value);
+  form.append("file", new Blob([image.bytes], { type: image.mimeType }), image.filename);
+  const uploaded = await fetch(uploadUrl, { method: "POST", body: form });
+  if (!uploaded.ok) throw new HttpError(502, "Shopify could not store the product photo.");
+  return { originalSource: target.resourceUrl, mediaContentType: "IMAGE", alt: title };
+}
+
+async function findActiveLocation() {
+  const data = await shopifyRequest(
+    `query PrimeFlipLocation { locations(first: 50) { nodes { id isActive } } }`,
+    {},
+  );
+  const location = data.locations.nodes.find((item) => item.isActive);
+  if (!location) throw new HttpError(503, "Activate a Shopify inventory location before accepting listings.");
+  return location.id;
+}
+
+async function rollbackProduct(productId) {
+  try {
+    const data = await shopifyRequest(
+      `mutation PrimeFlipRollback($id: ID!) {
+        productDelete(input: {id: $id}) { deletedProductId userErrors { message } }
+      }`,
+      { id: productId },
+    );
+    return Boolean(data.productDelete.deletedProductId) && !data.productDelete.userErrors?.length;
+  } catch (error) {
+    console.error("A partially created Shopify product could not be removed.", error);
+    return false;
+  }
+}
+
+async function createShopifyListing(listing, seller) {
+  const media = await uploadProductImage(listing.image, listing.title);
+  const locationId = await findActiveLocation();
+  const productData = await shopifyRequest(
+    `mutation PrimeFlipCreateProduct($product: ProductCreateInput!, $media: [CreateMediaInput!]) {
+      productCreate(product: $product, media: $media) {
+        product { id title status variants(first: 1) { nodes { id inventoryItem { id } } } }
+        userErrors { field message }
+      }
+    }`,
+    {
+      product: {
+        title: listing.title,
+        descriptionHtml: listing.description.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;").replaceAll("\n", "<br>"),
+        vendor: listing.sellerName,
+        productType: listing.itemType,
+        status: "DRAFT",
+        tags: ["primeflip-listing", `audience:${listing.category}`, `item-type:${listing.itemType}`],
+        metafields: [
+          { namespace: "primeflip", key: "seller_uid", type: "single_line_text_field", value: seller.uid },
+          { namespace: "primeflip", key: "seller_name", type: "single_line_text_field", value: listing.sellerName },
+          { namespace: "primeflip", key: "category", type: "single_line_text_field", value: listing.category },
+        ],
+      },
+      media: [media],
+    },
+  );
+  const result = productData.productCreate;
+  if (result.userErrors?.length || !result.product?.id || !result.product.variants?.nodes?.[0]) {
+    throw new HttpError(502, "Shopify did not confirm that the listing was saved.");
+  }
+  const product = result.product;
+  try {
+    const variantData = await shopifyRequest(
+      `mutation PrimeFlipSetVariant($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
+        productVariantsBulkUpdate(productId: $productId, variants: $variants) {
+          productVariants { id inventoryItem { id } }
+          userErrors { field message }
+        }
+      }`,
+      {
+        productId: product.id,
+        variants: [{
+          id: product.variants.nodes[0].id,
+          price: listing.price,
+          inventoryPolicy: "DENY",
+          inventoryItem: { tracked: true },
+        }],
+      },
+    );
+    const variantResult = variantData.productVariantsBulkUpdate;
+    const inventoryItemId = variantResult.productVariants?.[0]?.inventoryItem?.id;
+    if (variantResult.userErrors?.length || !inventoryItemId) {
+      throw new Error("Shopify could not set the listing price and inventory.");
+    }
+    const inventoryData = await shopifyRequest(
+      `mutation PrimeFlipSetInventory($input: InventorySetQuantitiesInput!) {
+        inventorySetQuantities(input: $input) {
+          userErrors { field message }
+        }
+      }`,
+      {
+        input: {
+          name: "available",
+          reason: "correction",
+          quantities: [{ inventoryItemId, locationId, quantity: 1 }],
+        },
+      },
+    );
+    if (inventoryData.inventorySetQuantities.userErrors?.length) {
+      throw new Error("Shopify could not set the listing quantity.");
+    }
+  } catch (error) {
+    const rolledBack = await rollbackProduct(product.id);
+    console.error("Shopify listing variant setup failed.", { productId: product.id, error });
+    throw new HttpError(
+      502,
+      rolledBack
+        ? "Shopify could not save the listing price and quantity. No listing was saved."
+        : "Shopify could not finish this listing, and its incomplete draft could not be removed. Review Shopify Admin before retrying.",
+    );
+  }
+  return { id: product.id, title: product.title, status: "DRAFT" };
+}
+
+async function getSellerListings(uid) {
+  const data = await shopifyRequest(
+    `query PrimeFlipSellerListings($query: String!) {
+      shop { currencyCode }
+      products(first: 100, query: $query, sortKey: UPDATED_AT, reverse: true) {
+        nodes {
+          id title status productType
+          metafield(namespace: "primeflip", key: "seller_uid") { value }
+          featuredMedia { preview { image { url } } }
+          variants(first: 1) { nodes { price } }
+        }
+      }
+    }`,
+    { query: "tag:primeflip-listing" },
+  );
+  return data.products.nodes
+    .filter((product) => product.metafield?.value === uid)
+    .map((product) => ({
+      id: product.id,
+      title: product.title,
+      status: product.status,
+      productType: product.productType,
+      price: product.variants.nodes[0]?.price || "0.00",
+      currencyCode: data.shop.currencyCode,
+      image: product.featuredMedia?.preview?.image?.url || "",
+    }));
+}
+
+function parseAllowedOrigins() {
+  return new Set((process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+    .map((origin) => {
+      try {
+        const url = new URL(origin);
+        if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) return "";
+        return url.origin;
+      } catch {
+        return "";
+      }
+    })
+    .filter(Boolean));
+}
+
+function respond(response, status, value, origin = "") {
+  const headers = {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Vary": "Origin",
+  };
+  if (origin) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
+    headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type";
+    headers["Access-Control-Max-Age"] = "600";
+  }
+  response.writeHead(status, headers);
+  response.end(status === 204 ? undefined : JSON.stringify(value));
+}
+
+export function createListingServer({ origins = parseAllowedOrigins() } = {}) {
+  return createServer(async (request, response) => {
+    const origin = request.headers.origin || "";
+    if (!origin || !origins.has(origin)) {
+      respond(response, 403, { error: "This website is not allowed to use the seller service." });
+      return;
+    }
+    if (request.method === "OPTIONS") {
+      respond(response, 204, {}, origin);
+      return;
+    }
+    const url = new URL(request.url, "http://localhost");
+    if (url.pathname !== "/api/listings" || !["GET", "POST"].includes(request.method)) {
+      respond(response, 404, { error: "Not found." }, origin);
+      return;
+    }
+    try {
+      const { projectId } = config();
+      const authorization = request.headers.authorization || "";
+      const match = /^Bearer ([^\s]+)$/.exec(authorization);
+      if (!match) throw new HttpError(401, "Sign in to continue.");
+      const seller = await verifyFirebaseIdToken(match[1], projectId);
+      if (request.method === "GET") {
+        const listings = await getSellerListings(seller.uid);
+        respond(response, 200, { listings }, origin);
+        return;
+      }
+      if (!/^application\/json(?:\s*;|$)/i.test(request.headers["content-type"] || "")) {
+        throw new HttpError(415, "Submit the listing as JSON.");
+      }
+      const input = validateListingInput(await readJson(request));
+      const listing = await createShopifyListing(input, seller);
+      respond(response, 201, { listing }, origin);
+    } catch (error) {
+      const status = error instanceof HttpError ? error.status : 500;
+      if (!(error instanceof HttpError)) console.error("Seller listing request failed.", error);
+      respond(response, status, {
+        error: error instanceof HttpError ? error.message : "The listing could not be saved. Try again later.",
+      }, origin);
+    }
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const port = Number(process.env.PORT || 3000);
+  const server = createListingServer();
+  server.listen(port, () => console.log(`PrimeFlip seller API listening on port ${port}.`));
+}

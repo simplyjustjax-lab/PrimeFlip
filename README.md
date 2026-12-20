@@ -1,60 +1,124 @@
-# PRIMEFLIP
+# PrimeFlip
 
-Static marketplace preview. Google sign-in can be enabled with Firebase Authentication; listings, profiles, and cart data are still temporary browser previews.
+PrimeFlip is a static HTML storefront deployed to GitHub Pages. It is not a
+Hydrogen application. The existing page and design are kept in place; Shopify
+products, variants, inventory availability, cart totals, and checkout are
+loaded from the Shopify Storefront API by `primeflip-shopify.js`.
 
-## Build
+## Build and tests
 
 ```sh
 npm run build
+npm test
 ```
 
-The build copies the site and Firebase config to `dist/`. For Cloudflare Pages,
-use `npm run build` as the build command and `dist` as the build output directory.
+GitHub Pages publishes `dist/`. The deployment workflow builds
+`shopify-config.js` and `firebase-config.js` from repository **Variables** and
+the Storefront token Actions **Secret**. The Storefront token is public and
+will be included in the browser bundle; never provide an Admin API token to
+the Pages build.
 
-## Enable Google sign-in
+## Connect the Shopify storefront
 
-Google sign-in uses Firebase Authentication's free Google provider. To activate it:
+1. In Shopify Admin, create/enable a storefront app or Headless sales channel
+   and generate a **public Storefront API access token**. Give it product-list
+   and inventory-read access and permission to create/read carts and checkout.
+   Shopify's permission labels can vary by app type; do not use an Admin API
+   token for the storefront.
+2. Publish products to the sales channel used by the Storefront API. Products
+   need variants and prices in Shopify; Shopify remains authoritative for
+   product data, availability, cart totals, and checkout.
+3. Add these GitHub repository **Variables** for the Pages deployment:
+   - `SHOPIFY_STORE_DOMAIN`: `primeflip-15.myshopify.com` (already configured),
+     without a scheme or path.
+   - `PRIMEFLIP_LISTING_API_URL`: HTTPS origin of the seller API described
+     below, for example `https://primeflip-api.example.com`. Leave it blank
+     until that API is deployed.
+   Add `SHOPIFY_STOREFRONT_ACCESS_TOKEN` under repository **Settings →
+   Secrets and variables → Actions → New repository secret**. The Pages
+   workflow reads it from `secrets` when it builds. The Storefront token is a
+   public browser token and will be included in the deployed JavaScript; using
+   an Actions secret keeps it out of repository config and workflow source,
+   but does not make the token private after deployment. Never use an Admin
+   API token here. The workflow fails before deployment if the store domain or
+   Storefront token is missing.
+4. Redeploy Pages. Product queries refresh when shoppers return to the page;
+   product search, variants, cart quantities, availability, and checkout use
+   current Storefront API responses. The cart ID is kept in this browser's
+   local storage.
 
-1. Create a Firebase project and register a Web app in the Firebase console.
-2. In **Authentication → Sign-in method**, enable **Google**.
-3. Copy the Web app's `apiKey`, `authDomain`, `projectId`, and `appId` into `firebase-config.js`.
-4. In **Authentication → Settings → Authorized domains**, add the production hostname. Verify ownership of your custom domain with Google if prompted, and configure the OAuth consent/branding details in Google Cloud.
-5. Deploy over HTTPS and test Google sign-in on the production hostname.
+## Shopify payments and order confirmation
 
-To enable Facebook, create a Meta app with Facebook Login, then enable the
-**Facebook** provider under Firebase **Authentication → Sign-in method** and
-enter the Meta App ID and App Secret in Firebase. Add the Firebase OAuth
-redirect URI (`https://<project-id>.firebaseapp.com/__/auth/handler`) to the
-Meta app's valid OAuth redirect URIs, and add the production site domain to
-Firebase's authorized domains. Keep the Meta App Secret in Firebase only; do
-not add it to this repository or the client config.
+PrimeFlip never handles card details or records a payment itself. Customers
+are redirected to the cart's Shopify-generated checkout URL; Shopify calculates
+the final order amount, processes the payment, and presents its Thank you / Order
+status page after a successful purchase. A canceled or failed checkout is
+handled by Shopify checkout, and PrimeFlip does not display its own success
+receipt because it has no verified order event.
 
-The sign-in dialog also includes Apple, Microsoft, Yahoo, GitHub, X/Twitter,
-email/password, and phone/SMS. Each provider must be enabled and configured in
-Firebase **Authentication → Sign-in method** before it will work. OAuth
-providers may require a developer app and their Firebase callback URL to be
-registered with that provider. Email/password requires enabling that provider;
-phone requires enabling Phone, configuring authorized domains and SMS regions,
-and may incur SMS charges. Do not put third-party OAuth client secrets in this
-repository. Test each provider in Firebase before announcing it as available.
+To enable payments, open Shopify Admin → **Settings → Payments**. Activate and
+complete setup for Shopify Payments where available, or configure a payment
+provider supported by the store. Enable test mode there before test purchases.
+Apple Pay, Google Pay, and other accelerated methods are shown by Shopify only
+when the store, buyer, device, and region are eligible. No payment credentials
+or card fields belong in PrimeFlip configuration.
 
-For GitHub Pages deployments, add these repository **Variables** (not Secrets):
-`FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, and
-`FIREBASE_APP_ID`. The deploy workflow creates `firebase-config.js` automatically
-from those public Web app values.
+## Seller submissions and secure credentials
 
-The Firebase web config is intended to be visible in the browser; it is not a secret. Do not put service-account keys or other private credentials in this file. Restrict the Firebase API key where appropriate and configure Firebase security rules before adding data storage.
+GitHub Pages cannot accept uploads or safely call Shopify's Admin API. Seller
+submissions therefore use the separate Node service in `api/server.mjs`.
+Deploy it to a Node.js 20+ HTTPS host and set its server-side environment
+variables from `.env.example`:
 
-Signing in only authenticates the user. This static preview does not save listings or profiles to a shared database, and the seller PIN flow is not production authentication. A backend must verify Firebase ID tokens before providing protected services.
+- `FIREBASE_PROJECT_ID`: the Firebase project used for PrimeFlip sign-in.
+- `SHOPIFY_STORE_DOMAIN`: `primeflip-15.myshopify.com`.
+- `SHOPIFY_ADMIN_ACCESS_TOKEN`: a **private Admin API token**, stored only in
+  the API host's secret manager; never put it in `shopify-config.js`, GitHub
+  Pages variables, or browser code.
+- `SHOPIFY_ADMIN_API_VERSION`: supported Shopify Admin GraphQL API version
+  (default `2026-10`).
+- `ALLOWED_ORIGINS`: comma-separated exact HTTPS PrimeFlip website origins.
+- `PORT`: supplied by the API host (defaults to `3000`).
 
-## Payments
+Create/install a Shopify custom app with Admin API access for reading and
+writing products, uploading files, reading locations, and setting inventory
+(typically `read_products`, `write_products`, `write_files`, `read_locations`,
+and `write_inventory`). Enable at least one active Shopify inventory location.
+The service verifies Firebase ID-token signatures, validates listing fields and
+image bytes, uploads photos to Shopify, creates the product and priced variant,
+and sets its inventory to one. New submissions are created as **drafts**; a
+store administrator must review and publish them to the storefront sales
+channel. PrimeFlip only reports success after Shopify confirms the saved draft.
 
-Checkout redirects customers to your Shopify-hosted checkout. To enable it:
+Set up Firebase Authentication for the website before sellers submit:
 
-1. In Shopify Admin, add the products and variants that PrimeFlip should sell.
-2. Create a Shopify app with Storefront API access, enable the cart/storefront permissions required to create carts, and copy its **public Storefront API access token**.
-3. Add repository **Variables** `SHOPIFY_STORE_DOMAIN` (for example, `your-store.myshopify.com`) and `SHOPIFY_STOREFRONT_ACCESS_TOKEN`. Never use an Admin API access token here.
-4. For each PrimeFlip listing, set the matching Shopify variant ID. Shopify's product data, price, inventory, and checkout are authoritative; the price shown in the preview listing is not used to charge customers.
-5. Redeploy and test with Shopify's test payment mode before accepting live payments.
+1. Create a Firebase project and Web app. Enable at least one sign-in provider
+   (for example Google or email/password) under **Authentication → Sign-in
+   method**.
+2. Add the deployed PrimeFlip hostname to **Authentication → Settings →
+   Authorized domains**.
+3. For GitHub Pages sign-in, add repository **Variables**
+   `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, and
+   `FIREBASE_APP_ID`.
+4. Set the same `FIREBASE_PROJECT_ID` in the seller API environment and set
+   `ALLOWED_ORIGINS` to the exact deployed website origin.
 
-The Storefront API token is public and is delivered to the browser. Restrict its permissions to what the storefront needs. This integration is for one Shopify store; it does not split proceeds between independent marketplace sellers or create seller payouts. Shopify checkout collects payment details on Shopify, not PrimeFlip.
+For local API development, copy `.env.example` to `.env`, fill in credentials
+locally, and run:
+
+```sh
+npm run start:api
+```
+
+The `.env` file is ignored by Git. Never commit credentials or paste the Admin
+token into a browser setting.
+
+## Scope and live-store status
+
+The store domain is configured, but the Storefront API token and seller API
+credentials are not yet confirmed or verified. The storefront is not live
+until the token is added and the deployment's Storefront API check succeeds
+against the actual store. The deployment workflow tests the API before
+publishing, so a failed connection prevents deployment.
+The seller workflow creates single-store Shopify products; it does not
+calculate marketplace commissions, split orders, or pay independent sellers.

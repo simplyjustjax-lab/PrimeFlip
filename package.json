@@ -2,7 +2,12 @@
   "name": "primeflip",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "build": "mkdir -p dist && cp index.html firebase-config.js shopify-config.js dist/"
+    "build": "mkdir -p dist && cp index.html firebase-config.js shopify-config.js primeflip-shopify.js dist/",
+    "start:api": "node api/server.mjs",
+    "test": "node --test"
   }
 }

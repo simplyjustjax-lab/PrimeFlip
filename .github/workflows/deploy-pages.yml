@@ -19,34 +19,67 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure Firebase public Web app values
+      - name: Configure public browser values
         shell: bash
         env:
           FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
           FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
           FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+          SHOPIFY_STORE_DOMAIN: ${{ vars.SHOPIFY_STORE_DOMAIN }}
+          SHOPIFY_STOREFRONT_ACCESS_TOKEN: ${{ secrets.SHOPIFY_STOREFRONT_ACCESS_TOKEN }}
+          PRIMEFLIP_LISTING_API_URL: ${{ vars.PRIMEFLIP_LISTING_API_URL }}
         run: |
-          cat > firebase-config.js <<EOF
-          window.PRIMEFLIP_FIREBASE_CONFIG = {
-            apiKey: "${FIREBASE_API_KEY}",
-            authDomain: "${FIREBASE_AUTH_DOMAIN}",
-            projectId: "${FIREBASE_PROJECT_ID}",
-            appId: "${FIREBASE_APP_ID}"
+          node <<'NODE'
+          const fs = require("node:fs");
+          const firebase = {
+            apiKey: process.env.FIREBASE_API_KEY || "",
+            authDomain: process.env.FIREBASE_AUTH_DOMAIN || "",
+            projectId: process.env.FIREBASE_PROJECT_ID || "",
+            appId: process.env.FIREBASE_APP_ID || ""
           };
-          EOF
-      - name: Configure Shopify Storefront API values
+          const shopify = {
+            storeDomain: process.env.SHOPIFY_STORE_DOMAIN || "",
+            storefrontAccessToken: process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN || "",
+            listingApiUrl: process.env.PRIMEFLIP_LISTING_API_URL || ""
+          };
+          if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.myshopify\.com$/.test(shopify.storeDomain)) {
+            throw new Error("Set SHOPIFY_STORE_DOMAIN to the permanent .myshopify.com domain.");
+          }
+          if (!shopify.storefrontAccessToken.trim()) {
+            throw new Error("Set the SHOPIFY_STOREFRONT_ACCESS_TOKEN Actions secret before deploying.");
+          }
+          fs.writeFileSync("firebase-config.js", `window.PRIMEFLIP_FIREBASE_CONFIG = ${JSON.stringify(firebase)};\n`);
+          fs.writeFileSync("shopify-config.js", `window.PRIMEFLIP_SHOPIFY_CONFIG = ${JSON.stringify(shopify)};\n`);
+          NODE
+      - name: Verify Shopify Storefront API connection
         shell: bash
         env:
           SHOPIFY_STORE_DOMAIN: ${{ vars.SHOPIFY_STORE_DOMAIN }}
-          SHOPIFY_STOREFRONT_ACCESS_TOKEN: ${{ vars.SHOPIFY_STOREFRONT_ACCESS_TOKEN }}
+          SHOPIFY_STOREFRONT_ACCESS_TOKEN: ${{ secrets.SHOPIFY_STOREFRONT_ACCESS_TOKEN }}
         run: |
-          cat > shopify-config.js <<EOF
-          window.PRIMEFLIP_SHOPIFY_CONFIG = {
-            storeDomain: "${SHOPIFY_STORE_DOMAIN}",
-            storefrontAccessToken: "${SHOPIFY_STOREFRONT_ACCESS_TOKEN}"
-          };
-          EOF
+          node --input-type=module <<'NODE'
+          const domain = process.env.SHOPIFY_STORE_DOMAIN || "";
+          const token = process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN || "";
+          if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.myshopify\.com$/.test(domain) || !token.trim()) {
+            throw new Error("Shopify Storefront API credentials are not configured.");
+          }
+          const response = await fetch(`https://${domain}/api/2026-10/graphql.json`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Shopify-Storefront-Access-Token": token
+            },
+            body: JSON.stringify({
+              query: "query PrimeFlipConnectionCheck { products(first: 1) { nodes { id } } }"
+            })
+          });
+          const payload = await response.json().catch(() => null);
+          if (!response.ok || payload?.errors?.length || !Array.isArray(payload?.data?.products?.nodes)) {
+            throw new Error(`Shopify Storefront API verification failed (HTTP ${response.status}).`);
+          }
+          console.log("Shopify Storefront API connection verified.");
+          NODE
       - name: Build
         run: npm run build
       - name: Upload Pages artifact
