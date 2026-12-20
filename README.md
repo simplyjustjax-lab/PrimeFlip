@@ -21,6 +21,14 @@ Google sign-in uses Firebase Authentication's free Google provider. To activate 
 4. In **Authentication → Settings → Authorized domains**, add the production hostname. Verify ownership of your custom domain with Google if prompted, and configure the OAuth consent/branding details in Google Cloud.
 5. Deploy over HTTPS and test Google sign-in on the production hostname.
 
+To enable Facebook, create a Meta app with Facebook Login, then enable the
+**Facebook** provider under Firebase **Authentication → Sign-in method** and
+enter the Meta App ID and App Secret in Firebase. Add the Firebase OAuth
+redirect URI (`https://<project-id>.firebaseapp.com/__/auth/handler`) to the
+Meta app's valid OAuth redirect URIs, and add the production site domain to
+Firebase's authorized domains. Keep the Meta App Secret in Firebase only; do
+not add it to this repository or the client config.
+
 For GitHub Pages deployments, add these repository **Variables** (not Secrets):
 `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, and
 `FIREBASE_APP_ID`. The deploy workflow creates `firebase-config.js` automatically

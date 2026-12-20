@@ -284,6 +284,29 @@ function signInWithGoogle(){
   showMessage(getGoogleSignInErrorMessage(error));
  });
 }
+function signInWithFacebook(){
+ if(!firebaseAuth){
+  showMessage(firebaseAuthSetupError||'Facebook sign-in needs Firebase Authentication setup and a verified domain. Enable the Facebook provider in Firebase and configure its Meta app credentials there.');
+  return;
+ }
+ const provider=new firebase.auth.FacebookAuthProvider();
+ provider.addScope('email');
+ firebaseAuth.signInWithPopup(provider).then(()=>closeModal()).catch(error=>{
+  console.error('Facebook sign-in failed.',error);
+  const message=error.code==='auth/unauthorized-domain'
+   ?'This domain is not authorized in Firebase Authentication. Add simplyjustjax-lab.github.io under Authentication → Settings → Authorized domains.'
+   :error.code==='auth/operation-not-allowed'||error.code==='auth/configuration-not-found'
+    ?'Facebook sign-in is not configured in Firebase. Enable the Facebook provider and enter the Meta app ID and app secret in Firebase Authentication.'
+    :error.code==='auth/account-exists-with-different-credential'
+     ?'An account already exists with this email using another sign-in method. Sign in with that method first.'
+     :error.code==='auth/popup-blocked'
+      ?'Allow pop-ups for this site and try Facebook sign-in again.'
+      :error.code==='auth/popup-closed-by-user'
+       ?'The Facebook sign-in window was closed before sign-in completed.'
+       :`Facebook sign-in failed (${error.code||'unknown Firebase error'}). Check the Firebase Facebook provider and Meta OAuth settings.`;
+  showMessage(message);
+ });
+}
 function signOutUser(){
  if(!firebaseAuth)return;
  firebaseAuth.signOut().catch(error=>{
@@ -494,8 +517,8 @@ function openMessageComposer(seller,product){
 }
 function openAuth(){
  document.getElementById('modalTitle').textContent='Welcome to PrimeFlip';
- document.getElementById('modalText').textContent=firebaseAuth?'Sign in securely with Google. Your listings and profiles remain local previews until a database is connected.':'Google sign-in needs OAuth setup and a verified domain before it can securely authenticate users.';
- document.getElementById('modalFields').innerHTML='<div class="auth-buttons"><button type="button" onclick="signInWithGoogle()">G Continue with Google</button><button type="button" onclick="showMessage(\'Facebook sign-in needs Meta app setup and a secure backend before it can authenticate users.\')">f Continue with Facebook</button></div>';
+ document.getElementById('modalText').textContent=firebaseAuth?'Sign in with Google or Facebook. Your listings and profiles remain local previews until a database is connected.':'Google and Facebook sign-in require provider setup in Firebase Authentication and an authorized domain.';
+ document.getElementById('modalFields').innerHTML='<div class="auth-buttons"><button type="button" onclick="signInWithGoogle()">G Continue with Google</button><button type="button" onclick="signInWithFacebook()">f Continue with Facebook</button></div>';
  document.getElementById('modalAction').textContent='Close';document.getElementById('modalAction').onclick=closeModal;document.getElementById('overlay').style.display='flex';
 }
 function renderProfile(){
