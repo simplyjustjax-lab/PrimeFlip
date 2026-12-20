@@ -250,6 +250,8 @@ function getGoogleSignInErrorMessage(error){
    return 'This domain is not authorized in Firebase Authentication. Add simplyjustjax-lab.github.io under Authentication → Settings → Authorized domains.';
   case 'auth/operation-not-allowed':
    return 'Google sign-in is disabled for this Firebase project. Enable the Google provider under Authentication → Sign-in method.';
+  case 'auth/configuration-not-found':
+   return 'Firebase has no Google sign-in configuration for this project. In Firebase Console, open Authentication → Sign-in method, enable Google, save the provider, and try again.';
   case 'auth/invalid-api-key':
    return 'Firebase rejected the web API key. Check the FIREBASE_API_KEY repository variable and its API restrictions.';
   case 'auth/app-not-authorized':
