@@ -665,9 +665,11 @@
 
   function showSellForm() {
     document.getElementById("modalTitle").textContent = "List an item";
-    document.getElementById("modalText").textContent = "Your item and photo are securely submitted to Shopify and published to the store automatically.";
+    document.getElementById("modalText").textContent = listingApiBase()
+      ? "Your item and photo are securely submitted to Shopify and published to the store automatically."
+      : "Seller listings are temporarily unavailable while the secure listing service is being connected.";
     document.getElementById("modalFields").innerHTML = `
-      ${!listingApiBase() ? '<div class="safety-box">Seller submissions are not configured. Deploy the secure listing API and set PRIMEFLIP_LISTING_API_URL before accepting submissions.</div>' : ""}
+      ${!listingApiBase() ? '<div class="safety-box">The secure Shopify listing service is not connected, so listings cannot be saved right now.</div>' : ""}
       <label for="sellName" style="display:block;font-size:12px;font-weight:800">Product title (required)</label>
       <input id="sellName" maxlength="70" required placeholder="Item name">
       <label for="sellDescription" style="display:block;font-size:12px;font-weight:800">Description (required)</label>
@@ -687,7 +689,7 @@
       <div class="safety-box">After Shopify validates your listing details, it is published to the PrimeFlip storefront automatically.</div>`;
     const action = document.getElementById("modalAction");
     action.textContent = "Submit listing";
-    action.disabled = !listingApiBase();
+    action.disabled = false;
     document.getElementById("sellPhoto").addEventListener("change", (event) => {
       const file = event.target.files?.[0];
       if (!file) return;
@@ -708,6 +710,10 @@
     if (!signedInUser) {
       window.closeModal();
       window.openAuth();
+      return;
+    }
+    if (!listingApiBase()) {
+      window.showMessage("The secure Shopify listing service is not connected yet. Your listing has not been submitted.");
       return;
     }
     const name = document.getElementById("sellName").value.trim();
