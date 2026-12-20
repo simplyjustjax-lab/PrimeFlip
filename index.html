@@ -119,7 +119,7 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
 <main>
 <header class="topbar">
   <label class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search products, categories, or sellers..." aria-label="Search products, categories, or sellers" autocomplete="off"><button id="clearSearch" type="button" aria-label="Clear search" style="display:none;border:0;background:transparent;color:var(--muted);font-size:20px;cursor:pointer">×</button></label>
-  <select id="searchSort" aria-label="Sort search results" style="height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:white;color:var(--ink);font:inherit"><option value="newest">Newest</option><option value="low">Lowest price</option><option value="high">Highest price</option></select><div class="top-actions"><button class="plain" onclick="openAuth()">Log in</button><button class="primary" onclick="openAuth()">Sign up</button></div>
+  <select id="searchSort" aria-label="Sort search results" style="height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:white;color:var(--ink);font:inherit"><option value="newest">Newest</option><option value="low">Lowest price</option><option value="high">Highest price</option></select><div class="top-actions" id="authActions"><button class="plain" onclick="openAuth()">Log in</button><button class="primary" onclick="openAuth()">Sign up</button></div>
 </header>
 <div class="content">
   <section class="page home-page" id="homePage">
@@ -178,16 +178,97 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
     <div class="profile-contact-note">🔒 Your contact email is kept private in this preview. For safety, don't publish your phone number or personal email. Secure in-app messaging can be added when accounts and a backend are connected.</div>
     <div class="section-head"><h2>My products</h2><span class="text-btn">Scroll sideways →</span></div>
     <div class="profile-products" id="profileProducts"><div class="profile-empty">Your listed products will appear here.</div></div>
-    <div class="notice">Profiles in this preview are stored only during the current page session. Secure Google/Facebook sign-in and saved profiles require OAuth setup and a database before launch.</div>
+    <div class="notice">Google sign-in uses Firebase when configured. Listings and profiles are still local previews; connect a database and secure backend before relying on them across sessions.</div>
   </section>
 </div>
 </main>
 </div>
 <div class="overlay" id="overlay"><div class="modal"><h2 id="modalTitle">PrimeFlip</h2><p id="modalText"></p><div id="modalFields"></div><div class="modal-actions"><button class="secondary" onclick="closeModal()">Close</button><button class="primary" id="modalAction" onclick="closeModal()">Done</button></div></div></div>
+<script src="firebase-config.js"></script>
 <script>
 
 let items=[],cart=[],saved=[],category="All",typeCategory="All",view="home",selectedSeller="",ownerSeller="",publicProfileSeller="",sellerProfiles={};
+let firebaseAuth=null,signedInUser=null,firebaseAuthSetupError='';
 const money=n=>"$"+n.toFixed(2);
+function loadFirebaseSdk(file){
+ return new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src=`https://www.gstatic.com/firebasejs/10.12.2/${file}`;
+  script.onload=resolve;
+  script.onerror=()=>reject(new Error(`Failed to load ${file}`));
+  document.head.appendChild(script);
+ });
+}
+async function initializeGoogleAuth(){
+ const config=window.PRIMEFLIP_FIREBASE_CONFIG;
+ const requiredKeys=['apiKey','authDomain','projectId','appId'];
+ if(!config||!requiredKeys.every(key=>typeof config[key]==='string'&&config[key].trim()))return;
+ try{
+  if(!window.firebase)await loadFirebaseSdk('firebase-app-compat.js');
+  if(!window.firebase.apps.length)firebase.initializeApp(config);
+  if(typeof window.firebase.auth!=='function')await loadFirebaseSdk('firebase-auth-compat.js');
+  if(typeof window.firebase.auth!=='function')throw new Error('Firebase Authentication SDK did not initialize.');
+  firebaseAuth=firebase.auth();
+  firebaseAuth.onAuthStateChanged(user=>{signedInUser=user;renderAuthActions();},error=>{
+   console.error('Firebase authentication state could not be read.',error);
+   showMessage('PrimeFlip could not confirm your sign-in state. Refresh and try again.');
+  });
+ }catch(error){
+  firebaseAuthSetupError='Firebase could not load, so Google sign-in is unavailable. Check the Firebase SDK connection and try again.';
+  console.error(firebaseAuthSetupError,error);
+ }
+}
+function renderAuthActions(){
+ const host=document.getElementById('authActions');
+ if(!host)return;
+ host.replaceChildren();
+ if(signedInUser){
+  const label=document.createElement('span');
+  label.className='auth-user';
+  label.textContent=signedInUser.displayName||signedInUser.email||'Signed in';
+  const button=document.createElement('button');
+  button.className='plain';
+  button.type='button';
+  button.textContent='Sign out';
+  button.addEventListener('click',signOutUser);
+  host.append(label,button);
+  return;
+ }
+ for(const [text,className] of [['Log in','plain'],['Sign up','primary']]){
+  const button=document.createElement('button');
+  button.className=className;
+  button.type='button';
+  button.textContent=text;
+  button.addEventListener('click',openAuth);
+  host.append(button);
+ }
+}
+function signInWithGoogle(){
+ if(!firebaseAuth){
+  showMessage(firebaseAuthSetupError||'Google sign-in needs OAuth setup and a verified domain before it can securely authenticate users. Add your Firebase web config, enable Google sign-in, and authorize your site domain.');
+  return;
+ }
+ const provider=new firebase.auth.GoogleAuthProvider();
+ provider.setCustomParameters({prompt:'select_account'});
+ firebaseAuth.signInWithPopup(provider).then(()=>closeModal()).catch(error=>{
+  console.error('Google sign-in failed.',error);
+  const message=error.code==='auth/unauthorized-domain'
+   ?'This domain is not authorized in Firebase Authentication yet.'
+   :error.code==='auth/popup-blocked'
+    ?'Allow pop-ups for this site and try Google sign-in again.'
+    :error.code==='auth/popup-closed-by-user'
+     ?'The Google sign-in window was closed before sign-in completed.'
+     :'Google sign-in failed. Check the Firebase provider and OAuth configuration, then try again.';
+  showMessage(message);
+ });
+}
+function signOutUser(){
+ if(!firebaseAuth)return;
+ firebaseAuth.signOut().catch(error=>{
+  console.error('Firebase sign-out failed.',error);
+  showMessage('PrimeFlip could not sign you out. Refresh the page and try again.');
+ });
+}
 function render(){
  const isHome=view==='home',isProfile=view==='profile',isCart=view==='cart',isSaved=view==='saved',isMyListings=view==='myListings',isSellers=view==='sellers',isShop=view==='shop'||view==='sellerProducts';document.getElementById('homePage').style.display=isHome?'block':'none';document.getElementById('shopPage').style.display=isShop?'block':'none';document.getElementById('sellersPage').style.display=isSellers?'block':'none';document.getElementById('savedPage').style.display=isSaved?'block':'none';document.getElementById('myListingsPage').style.display=isMyListings?'block':'none';document.getElementById('profilePage').style.display=isProfile?'block':'none';document.getElementById('cartPage').style.display=isCart?'block':'none';
  let q=document.getElementById('searchInput').value.trim().toLowerCase();
@@ -331,8 +412,8 @@ function openMessageComposer(seller,product){
 }
 function openAuth(){
  document.getElementById('modalTitle').textContent='Welcome to PrimeFlip';
- document.getElementById('modalText').textContent='Choose a sign-in method. Google and Facebook buttons are previews until secure OAuth credentials and a backend are connected.';
- document.getElementById('modalFields').innerHTML='<div class="auth-buttons"><button type="button" onclick="showMessage(\'Google sign-in needs OAuth setup and a verified domain before it can securely authenticate users.\')">G Continue with Google</button><button type="button" onclick="showMessage(\'Facebook sign-in needs Meta app setup and a secure backend before it can authenticate users.\')">f Continue with Facebook</button></div><p style="font-size:12px;color:#746d7e">Already created a seller listing? Use your seller name and PIN to open My Listings.</p><button class="secondary" type="button" onclick="closeModal();openSellerLogin()">Use seller PIN instead</button>';
+ document.getElementById('modalText').textContent=firebaseAuth?'Sign in securely with Google. Your listings and profiles remain local previews until a database is connected.':'Google sign-in needs OAuth setup and a verified domain before it can securely authenticate users.';
+ document.getElementById('modalFields').innerHTML='<div class="auth-buttons"><button type="button" onclick="signInWithGoogle()">G Continue with Google</button><button type="button" onclick="showMessage(\'Facebook sign-in needs Meta app setup and a secure backend before it can authenticate users.\')">f Continue with Facebook</button></div><p style="font-size:12px;color:#746d7e">Already created a seller listing? Use your seller name and PIN to open My Listings.</p><button class="secondary" type="button" onclick="closeModal();openSellerLogin()">Use seller PIN instead</button>';
  document.getElementById('modalAction').textContent='Close';document.getElementById('modalAction').onclick=closeModal;document.getElementById('overlay').style.display='flex';
 }
 function renderProfile(){
@@ -365,6 +446,7 @@ function openProfileEditor(){
 function reportListing(id){showMessage('Thanks for looking out for the community. Reporting is a demo in this preview. Connect a moderation service and report queue before launch so reports can be reviewed.');}
 function closeModal(){document.getElementById('overlay').style.display='none';document.getElementById('modalAction').onclick=closeModal;}
 render();
+initializeGoogleAuth();
 </script>
 </body>
 </html>
