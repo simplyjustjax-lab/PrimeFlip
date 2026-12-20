@@ -502,8 +502,7 @@
     checkoutNote.textContent = checkoutError ||
       (unavailableLine ? `${unavailableLine.merchandise.product.title} has insufficient available inventory.` : "");
     checkoutNote.hidden = !checkoutNote.textContent;
-    checkout.disabled = !lines.length || cartLoading || checkoutLoading || Boolean(cartError) ||
-      Boolean(checkoutError) || Boolean(unavailableLine);
+    checkout.disabled = cartLoading || checkoutLoading || Boolean(cartError) || Boolean(unavailableLine);
   }
 
   function renderSellerDirectory() {
@@ -846,7 +845,7 @@
       window.showMessage(`Checkout could not start: ${checkoutError}`);
     } finally {
       checkoutLoading = false;
-      button.textContent = "Continue to Shopify checkout";
+      button.textContent = "Continue To Checkout";
       render();
     }
   }
