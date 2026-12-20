@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 const BODY_LIMIT = 12 * 1024 * 1024;
 const IMAGE_LIMIT = 8 * 1024 * 1024;
 const SHOPIFY_VERSION = process.env.SHOPIFY_ADMIN_API_VERSION || "2026-10";
+const SHOPIFY_PUBLICATION_ID = process.env.SHOPIFY_PUBLICATION_ID?.trim() || "";
 const ALLOWED_CATEGORIES = new Set(["Mens", "Womens", "Kids", "Teens"]);
 const ALLOWED_ITEM_TYPES = new Set([
   "Electronics",
@@ -230,6 +231,38 @@ async function findActiveLocation() {
   return location.id;
 }
 
+export function selectStorefrontPublication(publications, configuredId = SHOPIFY_PUBLICATION_ID) {
+  if (!Array.isArray(publications)) {
+    throw new HttpError(503, "Shopify could not return the storefront sales channels.");
+  }
+  if (configuredId) {
+    const configured = publications.find((publication) => publication.id === configuredId);
+    if (!configured) {
+      throw new HttpError(503, "SHOPIFY_PUBLICATION_ID does not match a Shopify sales channel.");
+    }
+    return configured;
+  }
+  const headless = publications.filter((publication) => /headless/i.test(publication.name || ""));
+  if (headless.length === 1) return headless[0];
+  if (headless.length > 1) {
+    throw new HttpError(503, "Set SHOPIFY_PUBLICATION_ID to select the PrimeFlip storefront sales channel.");
+  }
+  const onlineStore = publications.filter((publication) => /^online store$/i.test(publication.name || ""));
+  if (onlineStore.length === 1) return onlineStore[0];
+  throw new HttpError(
+    503,
+    "Shopify could not identify a Headless or Online Store publication. Set SHOPIFY_PUBLICATION_ID to the PrimeFlip storefront channel.",
+  );
+}
+
+async function findStorefrontPublication() {
+  const data = await shopifyRequest(
+    `query PrimeFlipPublications { publications(first: 50) { nodes { id name } } }`,
+    {},
+  );
+  return selectStorefrontPublication(data.publications?.nodes);
+}
+
 async function rollbackProduct(productId) {
   try {
     const data = await shopifyRequest(
@@ -246,8 +279,9 @@ async function rollbackProduct(productId) {
 }
 
 async function createShopifyListing(listing, seller) {
-  const media = await uploadProductImage(listing.image, listing.title);
   const locationId = await findActiveLocation();
+  const publication = await findStorefrontPublication();
+  const media = await uploadProductImage(listing.image, listing.title);
   const productData = await shopifyRequest(
     `mutation PrimeFlipCreateProduct($product: ProductCreateInput!, $media: [CreateMediaInput!]) {
       productCreate(product: $product, media: $media) {
@@ -317,17 +351,42 @@ async function createShopifyListing(listing, seller) {
     if (inventoryData.inventorySetQuantities.userErrors?.length) {
       throw new Error("Shopify could not set the listing quantity.");
     }
+    const activationData = await shopifyRequest(
+      `mutation PrimeFlipActivateListing($product: ProductUpdateInput!) {
+        productUpdate(product: $product) {
+          product { id status }
+          userErrors { field message }
+        }
+      }`,
+      { product: { id: product.id, status: "ACTIVE" } },
+    );
+    if (activationData.productUpdate.userErrors?.length || activationData.productUpdate.product?.status !== "ACTIVE") {
+      throw new Error("Shopify could not activate the listing.");
+    }
+    const publicationData = await shopifyRequest(
+      `mutation PrimeFlipPublishListing($id: ID!, $input: [PublicationInput!]!) {
+        publishablePublish(id: $id, input: $input) {
+          publishable { availablePublicationsCount resourcePublicationsCount }
+          userErrors { field message }
+        }
+      }`,
+      { id: product.id, input: [{ publicationId: publication.id }] },
+    );
+    const publicationResult = publicationData.publishablePublish;
+    if (publicationResult.userErrors?.length || !publicationResult.publishable) {
+      throw new Error("Shopify could not publish the listing to the storefront.");
+    }
   } catch (error) {
     const rolledBack = await rollbackProduct(product.id);
-    console.error("Shopify listing variant setup failed.", { productId: product.id, error });
+    console.error("Shopify listing setup or publication failed.", { productId: product.id, error });
     throw new HttpError(
       502,
       rolledBack
-        ? "Shopify could not save the listing price and quantity. No listing was saved."
-        : "Shopify could not finish this listing, and its incomplete draft could not be removed. Review Shopify Admin before retrying.",
+        ? "Shopify could not finish and publish the listing. No listing was saved."
+        : "Shopify could not finish this listing, and its incomplete product could not be removed. Review Shopify Admin before retrying.",
     );
   }
-  return { id: product.id, title: product.title, status: "DRAFT" };
+  return { id: product.id, title: product.title, status: "ACTIVE" };
 }
 
 async function getSellerListings(uid) {

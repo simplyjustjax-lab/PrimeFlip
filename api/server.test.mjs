@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createSign, generateKeyPairSync } from "node:crypto";
-import { createListingServer, HttpError, validateListingInput, verifyFirebaseIdToken } from "./server.mjs";
+import {
+  createListingServer,
+  HttpError,
+  selectStorefrontPublication,
+  validateListingInput,
+  verifyFirebaseIdToken,
+} from "./server.mjs";
 
 function listing(overrides = {}) {
   const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
@@ -38,6 +44,17 @@ test("rejects invalid listing fields and unsafe image formats", () => {
   ]) {
     assert.throws(() => validateListingInput(invalid), HttpError);
   }
+});
+
+test("selects the storefront publication for automatic listing publication", () => {
+  const publications = [
+    { id: "gid://shopify/Publication/1", name: "Online Store" },
+    { id: "gid://shopify/Publication/2", name: "Headless" },
+  ];
+  assert.equal(selectStorefrontPublication(publications).id, publications[1].id);
+  assert.equal(selectStorefrontPublication(publications, publications[0].id).id, publications[0].id);
+  assert.throws(() => selectStorefrontPublication([], "gid://shopify/Publication/9"), HttpError);
+  assert.throws(() => selectStorefrontPublication([{ id: "1", name: "Shop" }]), HttpError);
 });
 
 test("rejects a Firebase token whose audience does not match the project", async () => {
@@ -86,6 +103,129 @@ test("verifies the Firebase ID token signature, issuer, and project", async () =
     assert.deepEqual(result, { uid: "seller-123" });
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("publishes a validated seller listing to the storefront before confirming success", async () => {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const projectId = "primeflip-publishing-project";
+  const previousEnvironment = {
+    FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,
+    SHOPIFY_STORE_DOMAIN: process.env.SHOPIFY_STORE_DOMAIN,
+    SHOPIFY_ADMIN_ACCESS_TOKEN: process.env.SHOPIFY_ADMIN_ACCESS_TOKEN,
+  };
+  process.env.FIREBASE_PROJECT_ID = projectId;
+  process.env.SHOPIFY_STORE_DOMAIN = "primeflip-15.myshopify.com";
+  process.env.SHOPIFY_ADMIN_ACCESS_TOKEN = "test-admin-token";
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", kid: "auto-publish-key" })).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const claims = Buffer.from(JSON.stringify({
+    aud: projectId,
+    iss: `https://securetoken.google.com/${projectId}`,
+    sub: "seller-publish-123",
+    exp: now + 3600,
+    iat: now,
+    auth_time: now,
+  })).toString("base64url");
+  const signingInput = `${header}.${claims}`;
+  const signer = createSign("RSA-SHA256");
+  signer.update(signingInput);
+  signer.end();
+  const token = `${signingInput}.${signer.sign(privateKey).toString("base64url")}`;
+  const originalFetch = globalThis.fetch;
+  const operations = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const requestUrl = String(url);
+    if (requestUrl.startsWith("http://127.0.0.1:")) return originalFetch(url, options);
+    if (requestUrl.includes("securetoken@system.gserviceaccount.com")) {
+      return new Response(JSON.stringify({
+        "auto-publish-key": publicKey.export({ type: "spki", format: "pem" }),
+      }), { status: 200, headers: { "Cache-Control": "public, max-age=0" } });
+    }
+    if (requestUrl.includes("/admin/api/")) {
+      const { query } = JSON.parse(options.body);
+      if (query.includes("PrimeFlipLocation")) {
+        return new Response(JSON.stringify({ data: { locations: { nodes: [{ id: "gid://shopify/Location/1", isActive: true }] } } }));
+      }
+      if (query.includes("PrimeFlipPublications")) {
+        return new Response(JSON.stringify({ data: { publications: { nodes: [{ id: "gid://shopify/Publication/1", name: "Headless" }] } } }));
+      }
+      operations.push(query.match(/PrimeFlip\w+/)?.[0]);
+      if (query.includes("PrimeFlipStageImage")) {
+        return new Response(JSON.stringify({ data: { stagedUploadsCreate: {
+          stagedTargets: [{ url: "https://uploads.example.test/stage", resourceUrl: "https://cdn.shopify.com/test.jpg", parameters: [] }],
+          userErrors: [],
+        } } }));
+      }
+      if (query.includes("PrimeFlipCreateProduct")) {
+        return new Response(JSON.stringify({ data: { productCreate: {
+          product: { id: "gid://shopify/Product/1", title: "Used hiking boots", status: "DRAFT", variants: { nodes: [{ id: "gid://shopify/ProductVariant/1", inventoryItem: { id: "gid://shopify/InventoryItem/1" } }] } },
+          userErrors: [],
+        } } }));
+      }
+      if (query.includes("PrimeFlipSetVariant")) {
+        return new Response(JSON.stringify({ data: { productVariantsBulkUpdate: {
+          productVariants: [{ id: "gid://shopify/ProductVariant/1", inventoryItem: { id: "gid://shopify/InventoryItem/1" } }],
+          userErrors: [],
+        } } }));
+      }
+      if (query.includes("PrimeFlipSetInventory")) {
+        return new Response(JSON.stringify({ data: { inventorySetQuantities: { userErrors: [] } } }));
+      }
+      if (query.includes("PrimeFlipActivateListing")) {
+        return new Response(JSON.stringify({ data: { productUpdate: {
+          product: { id: "gid://shopify/Product/1", status: "ACTIVE" },
+          userErrors: [],
+        } } }));
+      }
+      if (query.includes("PrimeFlipPublishListing")) {
+        return new Response(JSON.stringify({ data: { publishablePublish: {
+          publishable: { availablePublicationsCount: 1, resourcePublicationsCount: 1 },
+          userErrors: [],
+        } } }));
+      }
+      throw new Error("Unexpected Shopify Admin API operation.");
+    }
+    if (requestUrl.startsWith("https://uploads.example.test/")) return new Response("", { status: 200 });
+    throw new Error(`Unexpected mocked request: ${requestUrl}`);
+  };
+
+  const cacheInvalidationHeader = Buffer.from(JSON.stringify({ alg: "RS256", kid: "expire-cached-test-key" })).toString("base64url");
+  await assert.rejects(
+    verifyFirebaseIdToken(`${cacheInvalidationHeader}.${claims}.${token.split(".")[2]}`, projectId, now),
+    (error) => error instanceof HttpError && error.status === 401,
+  );
+  const server = createListingServer({ origins: new Set(["https://primeflip.example"]) });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const address = server.address();
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/listings`, {
+      method: "POST",
+      headers: {
+        Origin: "https://primeflip.example",
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(listing()),
+    });
+    assert.equal(response.status, 201);
+    const payload = await response.json();
+    assert.equal(payload.listing.status, "ACTIVE");
+    assert.deepEqual(operations, [
+      "PrimeFlipStageImage",
+      "PrimeFlipCreateProduct",
+      "PrimeFlipSetVariant",
+      "PrimeFlipSetInventory",
+      "PrimeFlipActivateListing",
+      "PrimeFlipPublishListing",
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previousEnvironment)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 });
 

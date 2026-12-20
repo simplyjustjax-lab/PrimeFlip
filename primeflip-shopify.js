@@ -539,7 +539,7 @@
             <div class="private-listing-thumb">${product.image ? `<img src="${escape(product.image)}" alt="${escape(product.title)}">` : "No image"}</div>
             <div class="private-listing-details"><h3>${escape(product.title)}</h3><p>${escape(product.productType || "")} · ${escape(product.status)}</p>
             <strong>${escape(money(product.price, product.currencyCode))}</strong></div>
-            <div class="private-listing-actions"><span class="listing-status">${escape(product.status === "DRAFT" ? "Saved · awaiting review" : product.status)}</span></div>
+            <div class="private-listing-actions"><span class="listing-status">${escape(product.status === "ACTIVE" ? "Published" : product.status)}</span></div>
           </article>`).join("")
         : `<div class="profile-empty">${sellerListingsError ? escape(sellerListingsError) : "You have not submitted any Shopify listings yet."}</div>`;
   }
@@ -665,7 +665,7 @@
 
   function showSellForm() {
     document.getElementById("modalTitle").textContent = "List an item";
-    document.getElementById("modalText").textContent = "Your item and photo are securely submitted to Shopify as a draft for store review.";
+    document.getElementById("modalText").textContent = "Your item and photo are securely submitted to Shopify and published to the store automatically.";
     document.getElementById("modalFields").innerHTML = `
       ${!listingApiBase() ? '<div class="safety-box">Seller submissions are not configured. Deploy the secure listing API and set PRIMEFLIP_LISTING_API_URL before accepting submissions.</div>' : ""}
       <label for="sellName" style="display:block;font-size:12px;font-weight:800">Product title (required)</label>
@@ -684,7 +684,7 @@
       <input id="sellPhoto" type="file" accept="image/jpeg,image/png,image/webp" required>
       <div class="upload-help">JPEG, PNG, or WebP only; maximum 8 MB. The server verifies the file format and size.</div>
       <div id="photoPreview" style="display:none;margin:8px 0 12px"><img id="photoPreviewImg" alt="Product image preview" style="width:100%;max-height:160px;object-fit:contain;border:1px solid #ddd;border-radius:9px"></div>
-      <div class="safety-box">Your listing is saved as a Shopify draft, not published. A store administrator must review and publish it before it appears for shoppers.</div>`;
+      <div class="safety-box">After Shopify validates your listing details, it is published to the PrimeFlip storefront automatically.</div>`;
     const action = document.getElementById("modalAction");
     action.textContent = "Submit listing";
     action.disabled = !listingApiBase();
@@ -743,11 +743,11 @@
         method: "POST",
         body: JSON.stringify({ title: name, description, sellerName, price, category, itemType, imageDataUrl }),
       });
-      if (!result.listing?.id || result.listing.status !== "DRAFT") {
-        throw new Error("The seller service did not confirm that Shopify saved the listing.");
+      if (!result.listing?.id || result.listing.status !== "ACTIVE") {
+        throw new Error("The seller service did not confirm that Shopify published the listing.");
       }
       window.closeModal();
-      window.showMessage(`Saved to Shopify as a draft: “${result.listing.title}”. A store administrator must review and publish it before it appears in the shop.`);
+      window.showMessage(`Your listing “${result.listing.title}” is now published in the PrimeFlip shop.`);
       if (view === "myListings") loadSellerListings();
     } catch (error) {
       console.error("Listing submission failed.", error);

@@ -77,18 +77,29 @@ variables from `.env.example`:
   Pages variables, or browser code.
 - `SHOPIFY_ADMIN_API_VERSION`: supported Shopify Admin GraphQL API version
   (default `2026-10`).
+- `SHOPIFY_PUBLICATION_ID`: optional Shopify publication ID for the PrimeFlip
+  storefront. If omitted, the API selects a unique Headless publication, or
+  falls back to Online Store. Set this when your storefront uses another
+  channel or Shopify has multiple matching channels.
 - `ALLOWED_ORIGINS`: comma-separated exact HTTPS PrimeFlip website origins.
 - `PORT`: supplied by the API host (defaults to `3000`).
 
 Create/install a Shopify custom app with Admin API access for reading and
 writing products, uploading files, reading locations, and setting inventory
 (typically `read_products`, `write_products`, `write_files`, `read_locations`,
-and `write_inventory`). Enable at least one active Shopify inventory location.
+`write_inventory`, `read_publications`, and `write_publications`). Enable at
+least one active Shopify inventory location. In Shopify Admin, update the
+custom app's Admin API scopes under **Settings → Apps and sales channels →
+Develop apps → [your app] → Configuration**; save and reinstall or reauthorize
+the app, then make sure the API host has the currently authorized Admin token.
+The selected publication must be the channel used by the PrimeFlip Storefront
+API.
 The service verifies Firebase ID-token signatures, validates listing fields and
 image bytes, uploads photos to Shopify, creates the product and priced variant,
-and sets its inventory to one. New submissions are created as **drafts**; a
-store administrator must review and publish them to the storefront sales
-channel. PrimeFlip only reports success after Shopify confirms the saved draft.
+sets its inventory to one, activates the product, and publishes it to the
+selected storefront channel. It only reports success after Shopify confirms
+the product is active and publication succeeds. The Node service must be
+redeployed with these permissions for automatic publication to work.
 
 Set up Firebase Authentication for the website before sellers submit:
 
@@ -115,10 +126,9 @@ token into a browser setting.
 
 ## Scope and live-store status
 
-The store domain is configured, but the Storefront API token and seller API
-credentials are not yet confirmed or verified. The storefront is not live
-until the token is added and the deployment's Storefront API check succeeds
-against the actual store. The deployment workflow tests the API before
-publishing, so a failed connection prevents deployment.
+The storefront connection has passed the deployment workflow's real
+Storefront API check. Automatic seller publication requires the updated Node
+service to be deployed with the Admin scopes and publication settings above;
+the GitHub Pages deployment does not deploy this API service.
 The seller workflow creates single-store Shopify products; it does not
 calculate marketplace commissions, split orders, or pay independent sellers.
