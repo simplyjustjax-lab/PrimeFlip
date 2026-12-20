@@ -189,7 +189,7 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
 <script>
 
 let items=[],cart=[],saved=[],category="All",typeCategory="All",view="home",selectedSeller="",ownerSeller="",publicProfileSeller="",sellerProfiles={};
-let firebaseAuth=null,signedInUser=null,firebaseAuthSetupError='';
+let firebaseAuth=null,signedInUser=null,firebaseAuthSetupError='',pendingPhoneConfirmation=null,phoneRecaptchaVerifier=null;
 const money=n=>"$"+n.toFixed(2);
 function loadFirebaseSdk(file){
  return new Promise((resolve,reject)=>{
@@ -273,39 +273,123 @@ function getGoogleSignInErrorMessage(error){
  }
 }
 function signInWithGoogle(){
- if(!firebaseAuth){
-  showMessage(firebaseAuthSetupError||'Google sign-in needs OAuth setup and a verified domain before it can securely authenticate users. Add your Firebase web config, enable Google sign-in, and authorize your site domain.');
-  return;
- }
- const provider=new firebase.auth.GoogleAuthProvider();
- provider.setCustomParameters({prompt:'select_account'});
- firebaseAuth.signInWithPopup(provider).then(()=>closeModal()).catch(error=>{
-  console.error('Google sign-in failed.',error);
-  showMessage(getGoogleSignInErrorMessage(error));
- });
+ signInWithOAuth('google.com','Google');
 }
 function signInWithFacebook(){
+ signInWithOAuth('facebook.com','Facebook');
+}
+function signInWithOAuth(providerId,providerName){
  if(!firebaseAuth){
-  showMessage(firebaseAuthSetupError||'Facebook sign-in needs Firebase Authentication setup and a verified domain. Enable the Facebook provider in Firebase and configure its Meta app credentials there.');
+  showMessage(firebaseAuthSetupError||`${providerName} sign-in is unavailable until Firebase Authentication is configured.`);
   return;
  }
- const provider=new firebase.auth.FacebookAuthProvider();
- provider.addScope('email');
+ let provider;
+ switch(providerId){
+  case 'google.com':provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});break;
+  case 'facebook.com':provider=new firebase.auth.FacebookAuthProvider();provider.addScope('email');break;
+  case 'github.com':provider=new firebase.auth.GithubAuthProvider();provider.addScope('user:email');break;
+  case 'twitter.com':provider=new firebase.auth.TwitterAuthProvider();break;
+  default:provider=new firebase.auth.OAuthProvider(providerId);
+ }
+ if(providerId==='apple.com'){provider.addScope('email');provider.addScope('name');}
+ if(providerId==='microsoft.com'){provider.addScope('email');provider.setCustomParameters({prompt:'select_account'});}
  firebaseAuth.signInWithPopup(provider).then(()=>closeModal()).catch(error=>{
-  console.error('Facebook sign-in failed.',error);
-  const message=error.code==='auth/unauthorized-domain'
-   ?'This domain is not authorized in Firebase Authentication. Add simplyjustjax-lab.github.io under Authentication → Settings → Authorized domains.'
-   :error.code==='auth/operation-not-allowed'||error.code==='auth/configuration-not-found'
-    ?'Facebook sign-in is not configured in Firebase. Enable the Facebook provider and enter the Meta app ID and app secret in Firebase Authentication.'
-    :error.code==='auth/account-exists-with-different-credential'
-     ?'An account already exists with this email using another sign-in method. Sign in with that method first.'
-     :error.code==='auth/popup-blocked'
-      ?'Allow pop-ups for this site and try Facebook sign-in again.'
-      :error.code==='auth/popup-closed-by-user'
-       ?'The Facebook sign-in window was closed before sign-in completed.'
-       :`Facebook sign-in failed (${error.code||'unknown Firebase error'}). Check the Firebase Facebook provider and Meta OAuth settings.`;
+  console.error(`${providerName} sign-in failed.`,error);
+  const domain='This domain is not authorized in Firebase Authentication. Add simplyjustjax-lab.github.io under Authentication → Settings → Authorized domains.';
+  const disabled=`${providerName} sign-in is not configured in Firebase Authentication. Enable the ${providerName} provider and add its required app credentials in Firebase.`;
+  const message=error.code==='auth/unauthorized-domain'?domain
+   :error.code==='auth/operation-not-allowed'||error.code==='auth/configuration-not-found'?disabled
+   :error.code==='auth/account-exists-with-different-credential'?'An account already exists with this email using another sign-in method. Sign in with that method first.'
+   :error.code==='auth/popup-blocked'?'Allow pop-ups for this site and try again.'
+   :error.code==='auth/popup-closed-by-user'?'The sign-in window was closed before sign-in completed.'
+   :`${providerName} sign-in failed (${error.code||'unknown Firebase error'}). Check the Firebase provider and its OAuth app settings.`;
   showMessage(message);
  });
+}
+function openEmailSignIn(mode){
+ document.getElementById('modalTitle').textContent=mode==='signup'?'Create your account':'Sign in with email';
+ document.getElementById('modalText').textContent='Use your email address and a password of at least 6 characters.';
+ document.getElementById('modalFields').innerHTML='<label for="authEmail" style="display:block;font-size:12px;font-weight:800">Email</label><input id="authEmail" type="email" autocomplete="email" maxlength="254" required><label for="authPassword" style="display:block;font-size:12px;font-weight:800">Password</label><input id="authPassword" type="password" autocomplete="'+(mode==='signup'?'new-password':'current-password')+'" minlength="6" required>';
+ document.getElementById('modalAction').textContent=mode==='signup'?'Create account':'Sign in';
+ document.getElementById('modalAction').onclick=async()=>{
+  if(!firebaseAuth){showMessage(firebaseAuthSetupError||'Email sign-in is unavailable until Firebase Authentication is configured.');return;}
+  const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;
+  if(!email||!password){showMessage('Enter your email and password.');return;}
+  try{
+   if(mode==='signup')await firebaseAuth.createUserWithEmailAndPassword(email,password);
+   else await firebaseAuth.signInWithEmailAndPassword(email,password);
+   closeModal();
+  }catch(error){
+   console.error('Email sign-in failed.',error);
+   const messages={
+    'auth/email-already-in-use':'An account already exists for that email. Choose Sign in instead.',
+    'auth/invalid-email':'Enter a valid email address.',
+    'auth/weak-password':'Choose a stronger password with at least 6 characters.',
+    'auth/user-not-found':'No account was found for that email. Choose Create account instead.',
+    'auth/wrong-password':'That password is incorrect. Try again.',
+    'auth/invalid-credential':'The email or password is incorrect.',
+    'auth/operation-not-allowed':'Email/password sign-in is disabled. Enable it in Firebase Authentication → Sign-in method.',
+    'auth/too-many-requests':'Too many attempts. Wait a while and try again.'
+   };
+   showMessage(messages[error.code]||`Email sign-in failed (${error.code||'unknown Firebase error'}). Check Firebase Authentication settings and try again.`);
+  }
+ };
+ document.getElementById('overlay').style.display='flex';
+}
+function openPhoneSignIn(){
+ if(!firebaseAuth){showMessage(firebaseAuthSetupError||'Phone sign-in is unavailable until Firebase Authentication is configured.');return;}
+ document.getElementById('modalTitle').textContent='Sign in with phone';
+ document.getElementById('modalText').textContent='Enter your number in international format. SMS delivery may incur charges.';
+ document.getElementById('modalFields').innerHTML='<label for="authPhone" style="display:block;font-size:12px;font-weight:800">Phone number</label><input id="authPhone" type="tel" autocomplete="tel" placeholder="+1 555 123 4567"><div id="phoneRecaptcha"></div>';
+ document.getElementById('modalAction').textContent='Send verification code';
+ document.getElementById('modalAction').onclick=sendPhoneVerificationCode;
+ document.getElementById('overlay').style.display='flex';
+ try{
+  if(phoneRecaptchaVerifier)phoneRecaptchaVerifier.clear();
+  phoneRecaptchaVerifier=new firebase.auth.RecaptchaVerifier('phoneRecaptcha',{size:'normal'},firebaseAuth);
+  phoneRecaptchaVerifier.render().catch(error=>{
+   console.error('Phone sign-in reCAPTCHA failed.',error);
+   showMessage('Phone sign-in could not load its anti-abuse check. Refresh and try again.');
+  });
+ }catch(error){
+  console.error('Phone sign-in reCAPTCHA failed.',error);
+  showMessage('Phone sign-in could not initialize its anti-abuse check. Verify the authorized domain and try again.');
+ }
+}
+async function sendPhoneVerificationCode(){
+ const phoneNumber=document.getElementById('authPhone')?.value.trim();
+ if(!phoneNumber){showMessage('Enter a phone number with country code, such as +1 555 123 4567.');return;}
+ try{
+  pendingPhoneConfirmation=await firebaseAuth.signInWithPhoneNumber(phoneNumber,phoneRecaptchaVerifier);
+  document.getElementById('modalTitle').textContent='Verify your phone';
+  document.getElementById('modalText').textContent=`Enter the verification code sent to ${phoneNumber}.`;
+  document.getElementById('modalFields').innerHTML='<label for="authPhoneCode" style="display:block;font-size:12px;font-weight:800">Verification code</label><input id="authPhoneCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10">';
+  document.getElementById('modalAction').textContent='Verify and sign in';
+  document.getElementById('modalAction').onclick=confirmPhoneVerificationCode;
+ }catch(error){
+  console.error('Phone verification code could not be sent.',error);
+  if(phoneRecaptchaVerifier)phoneRecaptchaVerifier.clear();
+  phoneRecaptchaVerifier=null;
+  const message=error.code==='auth/invalid-phone-number'?'Enter a valid phone number in international format.'
+   :error.code==='auth/too-many-requests'?'Too many SMS requests. Wait before trying again.'
+   :error.code==='auth/operation-not-allowed'?'Phone sign-in is disabled. Enable it in Firebase Authentication → Sign-in method.'
+   :`Could not send the verification SMS (${error.code||'unknown Firebase error'}). Check phone authentication setup and allowed regions.`;
+  showMessage(message);
+ }
+}
+async function confirmPhoneVerificationCode(){
+ const code=document.getElementById('authPhoneCode')?.value.trim();
+ if(!code){showMessage('Enter the verification code from your SMS.');return;}
+ try{
+  await pendingPhoneConfirmation.confirm(code);
+  pendingPhoneConfirmation=null;
+  if(phoneRecaptchaVerifier)phoneRecaptchaVerifier.clear();
+  phoneRecaptchaVerifier=null;
+  closeModal();
+ }catch(error){
+  console.error('Phone verification failed.',error);
+  showMessage(error.code==='auth/invalid-verification-code'?'That verification code is incorrect. Check the SMS and try again.':`Phone verification failed (${error.code||'unknown Firebase error'}). Request a new code and try again.`);
+ }
 }
 function signOutUser(){
  if(!firebaseAuth)return;
@@ -517,8 +601,8 @@ function openMessageComposer(seller,product){
 }
 function openAuth(){
  document.getElementById('modalTitle').textContent='Welcome to PrimeFlip';
- document.getElementById('modalText').textContent=firebaseAuth?'Sign in with Google or Facebook. Your listings and profiles remain local previews until a database is connected.':'Google and Facebook sign-in require provider setup in Firebase Authentication and an authorized domain.';
- document.getElementById('modalFields').innerHTML='<div class="auth-buttons"><button type="button" onclick="signInWithGoogle()">G Continue with Google</button><button type="button" onclick="signInWithFacebook()">f Continue with Facebook</button></div>';
+ document.getElementById('modalText').textContent=firebaseAuth?'Choose a sign-in method. Your listings and profiles remain local previews until a database is connected.':'Sign-in options require the corresponding providers to be enabled in Firebase Authentication.';
+ document.getElementById('modalFields').innerHTML='<div class="auth-buttons"><button type="button" onclick="signInWithGoogle()">G Continue with Google</button><button type="button" onclick="signInWithFacebook()">f Continue with Facebook</button><button type="button" onclick="signInWithOAuth(\'apple.com\',\'Apple\')">Continue with Apple</button><button type="button" onclick="signInWithOAuth(\'microsoft.com\',\'Microsoft\')">Continue with Microsoft</button><button type="button" onclick="signInWithOAuth(\'yahoo.com\',\'Yahoo\')">Continue with Yahoo</button><button type="button" onclick="signInWithOAuth(\'github.com\',\'GitHub\')">Continue with GitHub</button><button type="button" onclick="signInWithOAuth(\'twitter.com\',\'X / Twitter\')">Continue with X / Twitter</button></div><div style="display:flex;gap:9px;flex-wrap:wrap;margin:12px 0"><button class="secondary" type="button" onclick="openEmailSignIn(\'signin\')">Sign in with email</button><button class="secondary" type="button" onclick="openEmailSignIn(\'signup\')">Create account with email</button><button class="secondary" type="button" onclick="openPhoneSignIn()">Sign in with phone</button></div>';
  document.getElementById('modalAction').textContent='Close';document.getElementById('modalAction').onclick=closeModal;document.getElementById('overlay').style.display='flex';
 }
 function renderProfile(){

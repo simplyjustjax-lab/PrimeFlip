@@ -29,6 +29,15 @@ Meta app's valid OAuth redirect URIs, and add the production site domain to
 Firebase's authorized domains. Keep the Meta App Secret in Firebase only; do
 not add it to this repository or the client config.
 
+The sign-in dialog also includes Apple, Microsoft, Yahoo, GitHub, X/Twitter,
+email/password, and phone/SMS. Each provider must be enabled and configured in
+Firebase **Authentication → Sign-in method** before it will work. OAuth
+providers may require a developer app and their Firebase callback URL to be
+registered with that provider. Email/password requires enabling that provider;
+phone requires enabling Phone, configuring authorized domains and SMS regions,
+and may incur SMS charges. Do not put third-party OAuth client secrets in this
+repository. Test each provider in Firebase before announcing it as available.
+
 For GitHub Pages deployments, add these repository **Variables** (not Secrets):
 `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, and
 `FIREBASE_APP_ID`. The deploy workflow creates `firebase-config.js` automatically
