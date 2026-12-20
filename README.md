@@ -101,6 +101,30 @@ selected storefront channel. It only reports success after Shopify confirms
 the product is active and publication succeeds. The Node service must be
 redeployed with these permissions for automatic publication to work.
 
+### Deploy the seller service on Render
+
+The storefront is currently on GitHub Pages, which cannot run this private
+Node API. The repository includes `render.yaml` to create the service:
+
+1. Sign in to Render and choose **New → Blueprint**. Connect
+   `simplyjustjax-lab/PrimeFlip` and deploy the repository's `render.yaml`.
+2. When Render prompts for `SHOPIFY_ADMIN_ACCESS_TOKEN`, enter the private
+   token for the Shopify app with the scopes above. This goes into Render's
+   encrypted environment settings, not GitHub or the browser.
+3. Wait until the service is healthy, then open its `/health` URL; it should
+   return `{"status":"ok"}`. Copy the service's HTTPS origin, for example
+   `https://primeflip-listing-api.onrender.com`.
+4. In GitHub, open **PrimeFlip → Settings → Secrets and variables → Actions →
+   Variables** and create `PRIMEFLIP_LISTING_API_URL` with that HTTPS origin
+   only (no `/health` or `/api/listings` path).
+5. Rerun **Deploy PrimeFlip to GitHub Pages**. The Sell form will then connect
+   to the API and submit authenticated listings for automatic publication.
+
+The free Render plan may spin down when idle, so the first listing request
+after a quiet period can take longer. If your Headless publication does not
+appear under that name in Shopify, set `SHOPIFY_PUBLICATION_ID` in the Render
+service environment to the correct publication ID and redeploy the service.
+
 Set up Firebase Authentication for the website before sellers submit:
 
 1. Create a Firebase project and Web app. Enable at least one sign-in provider
@@ -127,8 +151,8 @@ token into a browser setting.
 ## Scope and live-store status
 
 The storefront connection has passed the deployment workflow's real
-Storefront API check. Automatic seller publication requires the updated Node
-service to be deployed with the Admin scopes and publication settings above;
-the GitHub Pages deployment does not deploy this API service.
+Storefront API check. Seller submissions remain unavailable until the Node
+service is deployed and `PRIMEFLIP_LISTING_API_URL` is configured; GitHub
+Pages does not deploy this API service.
 The seller workflow creates single-store Shopify products; it does not
 calculate marketplace commissions, split orders, or pay independent sellers.

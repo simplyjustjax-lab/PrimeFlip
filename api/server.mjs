@@ -453,6 +453,18 @@ function respond(response, status, value, origin = "") {
 
 export function createListingServer({ origins = parseAllowedOrigins() } = {}) {
   return createServer(async (request, response) => {
+    const url = new URL(request.url, "http://localhost");
+    if (request.method === "GET" && url.pathname === "/health") {
+      try {
+        config();
+        if (!origins.size) throw new HttpError(503, "Seller API website origins are not configured.");
+        respond(response, 200, { status: "ok" });
+      } catch (error) {
+        if (!(error instanceof HttpError)) throw error;
+        respond(response, 503, { status: "not_ready" });
+      }
+      return;
+    }
     const origin = request.headers.origin || "";
     if (!origin || !origins.has(origin)) {
       respond(response, 403, { error: "This website is not allowed to use the seller service." });
@@ -462,7 +474,6 @@ export function createListingServer({ origins = parseAllowedOrigins() } = {}) {
       respond(response, 204, {}, origin);
       return;
     }
-    const url = new URL(request.url, "http://localhost");
     if (url.pathname !== "/api/listings" || !["GET", "POST"].includes(request.method)) {
       respond(response, 404, { error: "Not found." }, origin);
       return;

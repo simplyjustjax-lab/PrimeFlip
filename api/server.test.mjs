@@ -243,3 +243,25 @@ test("rejects seller API requests from unconfigured website origins", async () =
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 });
+
+test("reports the seller API ready only when required configuration is present", async () => {
+  const keys = ["FIREBASE_PROJECT_ID", "SHOPIFY_STORE_DOMAIN", "SHOPIFY_ADMIN_ACCESS_TOKEN"];
+  const previousEnvironment = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  process.env.FIREBASE_PROJECT_ID = "primeflip-health-project";
+  process.env.SHOPIFY_STORE_DOMAIN = "primeflip-15.myshopify.com";
+  process.env.SHOPIFY_ADMIN_ACCESS_TOKEN = "test-admin-token";
+  const server = createListingServer({ origins: new Set(["https://primeflip.example"]) });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const address = server.address();
+    const response = await fetch(`http://127.0.0.1:${address.port}/health`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: "ok" });
+  } finally {
+    for (const [key, value] of Object.entries(previousEnvironment)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});

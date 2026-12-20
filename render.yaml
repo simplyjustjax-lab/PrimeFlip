@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: primeflip-listing-api
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm run start:api
+    healthCheckPath: /health
+    envVars:
+      - key: FIREBASE_PROJECT_ID
+        value: primeflip-e1fbd
+      - key: SHOPIFY_STORE_DOMAIN
+        value: primeflip-15.myshopify.com
+      - key: SHOPIFY_ADMIN_ACCESS_TOKEN
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: https://simplyjustjax-lab.github.io
