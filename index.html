@@ -390,7 +390,7 @@ function openPhoneSignIn(){
  document.getElementById('overlay').style.display='flex';
  try{
   if(phoneRecaptchaVerifier)phoneRecaptchaVerifier.clear();
-  phoneRecaptchaVerifier=new firebase.auth.RecaptchaVerifier('phoneRecaptcha',{size:'normal'},firebaseAuth);
+  phoneRecaptchaVerifier=new firebase.auth.RecaptchaVerifier('phoneRecaptcha',{size:'normal'});
   phoneRecaptchaVerifier.render().catch(error=>{
    console.error('Phone sign-in reCAPTCHA failed.',error);
    showMessage('Phone sign-in could not load its anti-abuse check. Refresh and try again.');
