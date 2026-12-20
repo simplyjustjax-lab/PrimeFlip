@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PRIMEҒLIP — Find it. Flip it.</title>
+<title>PrimeFlip — Find it. Flip it.</title>
 <style>
 :root{--lav:#e9ddff;--lav2:#d8c2ff;--purple:#8154c7;--ink:#17131e;--muted:#746d7e;--line:#211d27;--paper:#fff;--bg:#faf8fd}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -47,7 +47,7 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
 @media(max-width:1050px){.categories{grid-template-columns:repeat(3,1fr)}.products{grid-template-columns:repeat(3,1fr)}.seller-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero:after{right:0;opacity:.6}}
 @media(max-width:720px){.layout{column-gap:0}.overlay{align-items:flex-start;padding:8px}.modal{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);padding:18px}.layout{grid-template-columns:1fr}.sidebar{height:auto;position:relative;padding:13px 16px;border-right:0;border-bottom:1.5px solid var(--line);flex-direction:row;align-items:center;gap:10px}.brand{font-size:21px;margin:0}.tagline,.navlabel,.side-note{display:none}.sidebar nav{display:flex;overflow:auto;margin-left:auto}.nav{padding:9px 10px;margin:0;font-size:12px;gap:6px;white-space:nowrap}.nav .ico{display:none}.topbar{height:65px;padding:0 15px;gap:8px}.top-actions .plain{display:none}.content{width:100%;padding:22px 26px 44px;overflow-x:hidden}.home-page{width:100%;min-width:0}.home-page>*{max-width:100%}.home-stats,.home-feature-row,.home-shortcuts{margin-left:4px;margin-right:4px}.home-stats div,.home-shortcuts button{min-width:0}.home-feature-row h2,.home-feature-row p{overflow-wrap:anywhere}.hero{padding:28px 23px;min-height:260px}.hero:after{font-size:125px;right:-10px;top:68%}.hero-stamp{right:12px;bottom:12px}.categories{grid-template-columns:repeat(3,1fr);gap:8px}.category{padding:13px 6px}.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.seller-grid{grid-template-columns:1fr}.home-art{opacity:.23;right:-35px;top:85px;transform:scale(.8)}.home-welcome{padding:35px 24px}.home-welcome h1{font-size:46px;letter-spacing:-2.5px}.home-stats{gap:7px}.home-stats div{padding:12px 10px}.home-stats strong{font-size:12px}.home-stats span{font-size:10px}.home-feature-row{align-items:flex-start;flex-direction:column}.home-shortcuts{grid-template-columns:repeat(2,1fr)}.shop-banner{padding:25px 22px}.shop-banner-mark span{font-size:48px}.product-art{height:125px}.product-info{padding:10px}.top-actions .primary{padding:9px 11px}.search{height:40px}.cart-layout{grid-template-columns:1fr}.cart-summary{position:static}.cart-heading{padding:21px}.cart-line{grid-template-columns:72px minmax(0,1fr);}.cart-thumb{width:72px;height:72px}.cart-line>div:last-child{grid-column:2;display:flex;align-items:center;justify-content:space-between}}
 
-/* PRIMEҒLIP homepage fashion feature */
+/* PrimeFlip homepage fashion feature */
 .home-art{display:none!important}
 /* Fix: keep homepage cards and copy visibly inset from the sidebar edge */
 .home-page{padding-left:28px!important;padding-right:28px!important;}
@@ -84,7 +84,7 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
 <div class="layout">
 <aside class="sidebar">
   <div>
-    <div class="brand">PRIME<span>Ғ</span>LIP</div>
+    <div class="brand">Prime<span>Flip</span></div>
     <div class="tagline">FIND IT. FLIP IT.</div>
   </div>
   <nav>
@@ -123,7 +123,7 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
 </header>
 <div class="content">
   <section class="page home-page" id="homePage">
-    <div class="home-welcome"><div class="eyebrow">WELCOME TO PRIMEҒLIP</div><h1>Find your next<br><span>favorite thing.</span></h1><p>A fresh marketplace for great finds, good deals, and pieces worth passing on.</p><div class="home-actions"><button class="primary" onclick="setView('shop')">Explore the shop <span>→</span></button><button class="home-secondary" onclick="setView('sellers')">Meet the sellers</button></div><div class="home-note">✦ BUY SMART &nbsp; · &nbsp; SELL EASY &nbsp; · &nbsp; FIND YOUR NEXT FAVORITE</div></div>
+    <div class="home-welcome"><div class="eyebrow">WELCOME TO PrimeFlip</div><h1>Find your next<br><span>favorite thing.</span></h1><p>A fresh marketplace for great finds, good deals, and pieces worth passing on.</p><div class="home-actions"><button class="primary" onclick="setView('shop')">Explore the shop <span>→</span></button><button class="home-secondary" onclick="setView('sellers')">Meet the sellers</button></div><div class="home-note">✦ BUY SMART &nbsp; · &nbsp; SELL EASY &nbsp; · &nbsp; FIND YOUR NEXT FAVORITE</div></div>
     <div class="home-art"><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div><div class="art-card card-back">✦</div><div class="art-card card-front"><span>THE GOOD<br>FINDS ARE<br>RIGHT HERE.</span><b>PF</b></div><div class="floating-tag tag-top">FRESH FINDS</div><div class="floating-tag tag-bottom">GOOD FINDS. NEW HOMES.</div></div>
 </div>
     <div class="home-stats"><div role="button" tabindex="0" onclick="setView('shop')" onkeydown="if(event.key==='Enter')setView('shop')"><strong>Discover</strong><span>Unique finds · Open shop →</span></div><div role="button" tabindex="0" onclick="setView('shop')" onkeydown="if(event.key==='Enter')setView('shop')"><strong>Browse</strong><span>Explore categories →</span></div><div role="button" tabindex="0" onclick="setView('sellers')" onkeydown="if(event.key==='Enter')setView('sellers')"><strong>Connect</strong><span>Meet sellers →</span></div></div>
@@ -132,7 +132,7 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
   </section>
 
   <section class="page shop-page" id="shopPage" style="display:none">
-    <div class="shop-banner"><div><div class="eyebrow">THE PRIMEҒLIP MARKETPLACE</div><h1>Find something<br>worth keeping.</h1><p>Browse by audience or jump straight to an item type.</p></div><div class="shop-banner-mark">SHOP<br><span>PF.</span></div></div>
+    <div class="shop-banner"><div><div class="eyebrow">THE PrimeFlip MARKETPLACE</div><h1>Find something<br>worth keeping.</h1><p>Browse by audience or jump straight to an item type.</p></div><div class="shop-banner-mark">SHOP<br><span>PF.</span></div></div>
     <div class="section-head"><h2>Shop by category</h2><button class="text-btn" onclick="setCategory('All')">View all →</button></div>
     <section class="categories">
       <div class="category" onclick="setCategory('Mens')"><span class="symbol">👔</span><b>Men’s</b></div>
@@ -153,7 +153,7 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
     <div class="section-head"><h2 id="productsHeading">Featured finds</h2><button class="text-btn" onclick="setCategory('All');setTypeCategory('All')">Clear filters ×</button></div>
     <section class="seller-grid" id="sellerGrid" style="display:none"></section>
     <section class="products" id="shopProducts"></section>
-    <div class="notice"><b>PRIMEҒLIP marketplace:</b> Listings are currently local previews. Real accounts, payments, inventory, and shipping still need to be connected before accepting orders.</div>
+    <div class="notice"><b>PrimeFlip marketplace:</b> Listings are currently local previews. Real accounts, payments, inventory, and shipping still need to be connected before accepting orders.</div>
   </section>
   <section class="seller-directory-page" id="sellersPage">
     <div class="seller-directory-head"><div class="eyebrow">MEET THE COMMUNITY</div><h1>Find your seller.</h1><p>Explore seller profiles, get to know their shops, and scroll through the products they have listed.</p></div>
@@ -169,7 +169,7 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
     <div class="private-listings-list" id="myListingProducts"><div class="profile-empty">Your products will appear here.</div></div>
   </section>
   <section class="cart-page" id="cartPage" style="display:none">
-    <div class="cart-heading"><div class="eyebrow">YOUR PRIMEҒLIP BAG</div><h1>My Cart</h1><p>Everything you're thinking about taking home, all in one place.</p></div>
+    <div class="cart-heading"><div class="eyebrow">YOUR PrimeFlip BAG</div><h1>My Cart</h1><p>Everything you're thinking about taking home, all in one place.</p></div>
     <div class="cart-layout"><div class="cart-list" id="cartItems"></div><aside class="cart-summary"><h3>Order summary</h3><div style="display:flex;justify-content:space-between;color:var(--muted);font-size:13px"><span>Items</span><span id="cartItemCount">0</span></div><div class="cart-total"><span>Subtotal</span><span id="cartSubtotal">$0.00</span></div><button class="primary" onclick="startSecureCheckout()">Continue to secure checkout</button><p class="checkout-note">Secure payment provider setup is required before payments can be accepted. No card details are collected on this preview site.</p><button class="secondary" style="width:100%;margin-top:9px" onclick="setView('shop')">Continue shopping</button></aside></div>
   </section>
   <section class="profile-page" id="profilePage">
@@ -225,7 +225,7 @@ function renderSellerDirectory(){
   const key=name.toLowerCase(),profile=sellerProfiles[key]||{},products=items.filter(x=>(x.seller||'').toLowerCase()===key),display=profile.name||name;
   const avatar=profile.pfp?`<img src="${profile.pfp}" alt="${escapeHTML(display)} profile picture">`:'♙';
   const rail=products.map(x=>`<article class="product"><div class="product-art">${x.photo?`<img class="product-photo" src="${x.photo}" alt="${escapeHTML(x.name)}">`:x.emoji||'📦'}</div><div class="product-info"><small>${escapeHTML(x.type||'Other')}</small><h3>${escapeHTML(x.name)}</h3><div class="price">${money(x.price)}</div></div></article>`).join('');
-  return `<article class="seller-row"><div class="seller-row-head"><div class="seller-row-avatar">${avatar}</div><div class="seller-row-info"><h3>${escapeHTML(display)}</h3><p>${escapeHTML(profile.bio||'Welcome to my PRIMEҒLIP shop.')} · ${products.length} ${products.length===1?'product':'products'}</p></div><button onclick="openPublicProfile(${JSON.stringify(name)})">View profile →</button><button onclick="messageSellerByName(${JSON.stringify(name)})">Message</button></div><div class="seller-product-rail">${rail}</div></article>`;
+  return `<article class="seller-row"><div class="seller-row-head"><div class="seller-row-avatar">${avatar}</div><div class="seller-row-info"><h3>${escapeHTML(display)}</h3><p>${escapeHTML(profile.bio||'Welcome to my PrimeFlip shop.')} · ${products.length} ${products.length===1?'product':'products'}</p></div><button onclick="openPublicProfile(${JSON.stringify(name)})">View profile →</button><button onclick="messageSellerByName(${JSON.stringify(name)})">Message</button></div><div class="seller-product-rail">${rail}</div></article>`;
  }).join('');
 }
 function renderMyListings(products){
@@ -316,7 +316,7 @@ function removeListing(id){const item=items.find(x=>x.id===id);if(!item||item.se
 
 function openPublicProfile(name){publicProfileSeller=name;view='profile';document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view==='sellers'));render();window.scrollTo({top:0,behavior:'smooth'});}
 function startSecureCheckout(){
- showMessage('Secure checkout is not connected yet. PRIMEҒLIP needs a payment provider, server-side order processing, and verified seller payouts before customers can be charged. This preview does not collect or store card details.');
+ showMessage('Secure checkout is not connected yet. PrimeFlip needs a payment provider, server-side order processing, and verified seller payouts before customers can be charged. This preview does not collect or store card details.');
 }
 function messageSeller(id){const item=items.find(x=>x.id===id);if(!item)return;openMessageComposer(item.seller,item.name);}
 function messageSellerByName(name){openMessageComposer(name,'');}
@@ -330,7 +330,7 @@ function openMessageComposer(seller,product){
  document.getElementById('overlay').style.display='flex';
 }
 function openAuth(){
- document.getElementById('modalTitle').textContent='Welcome to PRIMEҒLIP';
+ document.getElementById('modalTitle').textContent='Welcome to PrimeFlip';
  document.getElementById('modalText').textContent='Choose a sign-in method. Google and Facebook buttons are previews until secure OAuth credentials and a backend are connected.';
  document.getElementById('modalFields').innerHTML='<div class="auth-buttons"><button type="button" onclick="showMessage(\'Google sign-in needs OAuth setup and a verified domain before it can securely authenticate users.\')">G Continue with Google</button><button type="button" onclick="showMessage(\'Facebook sign-in needs Meta app setup and a secure backend before it can authenticate users.\')">f Continue with Facebook</button></div><p style="font-size:12px;color:#746d7e">Already created a seller listing? Use your seller name and PIN to open My Listings.</p><button class="secondary" type="button" onclick="closeModal();openSellerLogin()">Use seller PIN instead</button>';
  document.getElementById('modalAction').textContent='Close';document.getElementById('modalAction').onclick=closeModal;document.getElementById('overlay').style.display='flex';
@@ -339,7 +339,7 @@ function renderProfile(){
  const seller=publicProfileSeller||ownerSeller||'';
  const profile=sellerProfiles[seller.toLowerCase()]||{};
  const name=profile.name||seller||'Your profile';
- const bio=profile.bio||'Welcome to my PRIMEҒLIP shop.';
+ const bio=profile.bio||'Welcome to my PrimeFlip shop.';
  document.getElementById('profileDisplayName').textContent=name;
  document.getElementById('profileBio').textContent=bio;
  const ownItems=items.filter(x=>(x.seller||'').toLowerCase()===seller.toLowerCase());
