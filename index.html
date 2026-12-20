@@ -243,6 +243,32 @@ function renderAuthActions(){
   host.append(button);
  }
 }
+function getGoogleSignInErrorMessage(error){
+ switch(error.code){
+  case 'auth/unauthorized-domain':
+   return 'This domain is not authorized in Firebase Authentication. Add simplyjustjax-lab.github.io under Authentication → Settings → Authorized domains.';
+  case 'auth/operation-not-allowed':
+   return 'Google sign-in is disabled for this Firebase project. Enable the Google provider under Authentication → Sign-in method.';
+  case 'auth/invalid-api-key':
+   return 'Firebase rejected the web API key. Check the FIREBASE_API_KEY repository variable and its API restrictions.';
+  case 'auth/app-not-authorized':
+   return 'This website is not authorized to use the Firebase API key. Allow simplyjustjax-lab.github.io in the key restrictions.';
+  case 'auth/unauthorized-continue-uri':
+   return 'Firebase rejected the sign-in return address. Add simplyjustjax-lab.github.io to the authorized domains and OAuth redirect settings.';
+  case 'auth/network-request-failed':
+   return 'The sign-in request could not reach Firebase. Check your connection, browser extensions, or network filters, then try again.';
+  case 'auth/popup-blocked':
+   return 'Allow pop-ups for this site and try Google sign-in again.';
+  case 'auth/popup-closed-by-user':
+   return 'The Google sign-in window was closed before sign-in completed.';
+  case 'auth/cancelled-popup-request':
+   return 'Another sign-in window is already open. Finish or close it, then try again.';
+  case 'auth/internal-error':
+   return 'Firebase could not complete Google sign-in. Check that Google is enabled in Firebase Authentication and that its OAuth client is configured.';
+  default:
+   return `Google sign-in failed (${error.code||'unknown Firebase error'}). Check the Firebase provider, authorized domains, and Google OAuth configuration.`;
+ }
+}
 function signInWithGoogle(){
  if(!firebaseAuth){
   showMessage(firebaseAuthSetupError||'Google sign-in needs OAuth setup and a verified domain before it can securely authenticate users. Add your Firebase web config, enable Google sign-in, and authorize your site domain.');
@@ -252,14 +278,7 @@ function signInWithGoogle(){
  provider.setCustomParameters({prompt:'select_account'});
  firebaseAuth.signInWithPopup(provider).then(()=>closeModal()).catch(error=>{
   console.error('Google sign-in failed.',error);
-  const message=error.code==='auth/unauthorized-domain'
-   ?'This domain is not authorized in Firebase Authentication yet.'
-   :error.code==='auth/popup-blocked'
-    ?'Allow pop-ups for this site and try Google sign-in again.'
-    :error.code==='auth/popup-closed-by-user'
-     ?'The Google sign-in window was closed before sign-in completed.'
-     :'Google sign-in failed. Check the Firebase provider and OAuth configuration, then try again.';
-  showMessage(message);
+  showMessage(getGoogleSignInErrorMessage(error));
  });
 }
 function signOutUser(){
