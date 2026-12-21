@@ -374,19 +374,35 @@ function signInWithOAuth(providerId,providerName){
 }
 function openEmailSignIn(mode){
  document.getElementById('modalTitle').textContent=mode==='signup'?'Create your account':'Sign in with email';
- document.getElementById('modalText').textContent='Use your email address and a password of at least 6 characters.';
- document.getElementById('modalFields').innerHTML='<label for="authEmail" style="display:block;font-size:12px;font-weight:800">Email</label><input id="authEmail" type="email" autocomplete="email" maxlength="254" required><label for="authPassword" style="display:block;font-size:12px;font-weight:800">Password</label><input id="authPassword" type="password" autocomplete="'+(mode==='signup'?'new-password':'current-password')+'" minlength="6" required>';
+ document.getElementById('modalText').textContent=mode==='signup'?'Enter your name, email address, and a password of at least 6 characters.':'Use your email address and password to sign in.';
+ const nameFields=mode==='signup'
+  ?'<label for="authFirstName" style="display:block;font-size:12px;font-weight:800">First name</label><input id="authFirstName" type="text" autocomplete="given-name" maxlength="50" required><label for="authLastName" style="display:block;font-size:12px;font-weight:800">Last name</label><input id="authLastName" type="text" autocomplete="family-name" maxlength="50" required>'
+  :'';
+ document.getElementById('modalFields').innerHTML=nameFields+'<label for="authEmail" style="display:block;font-size:12px;font-weight:800">Email</label><input id="authEmail" type="email" autocomplete="email" maxlength="254" required><label for="authPassword" style="display:block;font-size:12px;font-weight:800">Password</label><input id="authPassword" type="password" autocomplete="'+(mode==='signup'?'new-password':'current-password')+'" minlength="6" required>';
  document.getElementById('modalAction').textContent=mode==='signup'?'Create account':'Sign in';
  document.getElementById('modalAction').onclick=async()=>{
   if(!firebaseAuth){showMessage(firebaseAuthSetupError||'Email sign-in is unavailable until Firebase Authentication is configured.');return;}
+  const firstName=mode==='signup'?document.getElementById('authFirstName').value.trim():'';
+  const lastName=mode==='signup'?document.getElementById('authLastName').value.trim():'';
   const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;
+  if(mode==='signup'&&(!firstName||!lastName)){showMessage('Enter your first and last name.');return;}
   if(!email||!password){showMessage('Enter your email and password.');return;}
+  let accountCreated=false;
   try{
-   if(mode==='signup')await firebaseAuth.createUserWithEmailAndPassword(email,password);
+   if(mode==='signup'){
+    const credential=await firebaseAuth.createUserWithEmailAndPassword(email,password);
+    accountCreated=true;
+    await credential.user.updateProfile({displayName:`${firstName} ${lastName}`});
+   }
    else await firebaseAuth.signInWithEmailAndPassword(email,password);
    closeModal();
   }catch(error){
    console.error('Email sign-in failed.',error);
+   if(accountCreated){
+    closeModal();
+    showMessage('Your account was created, but we could not save your name. Please contact support before submitting a listing.');
+    return;
+   }
    const messages={
     'auth/email-already-in-use':'An account already exists for that email. Choose Sign in instead.',
     'auth/invalid-email':'Enter a valid email address.',
