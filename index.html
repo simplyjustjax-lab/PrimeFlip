@@ -349,28 +349,7 @@ body[data-color-mode="dark"] .nav:hover,body[data-color-mode="dark"] .nav.active
     <div class="notice">Seller listings are published to the PrimeFlip storefront automatically after Shopify confirms the listing details.</div>
   </section>
   <section class="settings-page" id="settingsPage">
-    <div class="seller-directory-head"><div class="eyebrow">YOUR ACCOUNT</div><h1>Settings</h1><p>Manage your appearance, preferences, and payment activity. Shopify securely handles checkout; seller payouts are not available until a marketplace payout provider is connected.</p></div>
-    <section class="settings-section">
-      <h2>Appearance</h2><p>Choose how PrimeFlip looks on this device.</p>
-      <div class="theme-options" role="group" aria-label="Color theme">
-        <button type="button" data-theme-choice="light" aria-pressed="false">Light mode</button>
-        <button type="button" data-theme-choice="dark" aria-pressed="false">Dark mode</button>
-        <button type="button" data-theme-choice="system" aria-pressed="false">System default</button>
-      </div>
-    </section>
-    <section class="settings-section">
-      <h2>Regional preferences</h2><p>Shopify provides the authoritative product currency and checkout totals.</p>
-      <div class="settings-row"><div><strong>Website language</strong><small>English is currently the available website language.</small></div><select aria-label="Website language" disabled><option>English</option></select></div>
-      <div class="settings-row"><div><strong>Currency</strong><small>Prices use the Shopify store currency. Currency conversion and localized checkout are not configured.</small></div><span class="text-btn">Store currency</span></div>
-    </section>
-    <section class="settings-section">
-      <h2>Notifications</h2><p>These choices are saved on this browser only. Email, push, order, and message notifications are not connected yet.</p>
-      <div id="notificationPreferences"></div>
-    </section>
-    <section class="settings-section">
-      <h2>Account &amp; security</h2><p id="settingsAccountStatus">Sign in to manage your account security.</p>
-      <div class="settings-actions"><button type="button" onclick="openAuth()">Sign in / create account</button><button type="button" onclick="sendPasswordReset()">Send password reset link</button><button type="button" onclick="showAccountDataNotice()">Data &amp; privacy options</button><button type="button" onclick="showSupportNotice()">Contact support</button></div>
-    </section>
+    <div class="seller-directory-head"><div class="eyebrow">YOUR ACCOUNT</div><h1>Settings</h1><p>Payment settings, purchase history, and account preferences. Shopify securely handles checkout; seller payouts are unavailable until a marketplace payout provider is connected.</p></div>
     <section class="settings-section" aria-labelledby="paymentMethodsTitle">
       <h2 class="payment-section-title" id="paymentMethodsTitle"><span class="payment-section-number" aria-hidden="true">01</span>Payment methods</h2>
       <p>Shopify checkout securely presents the methods enabled for this store and eligible for your region, device, and account. PrimeFlip never collects or stores card numbers or CVV.</p>
@@ -409,6 +388,27 @@ body[data-color-mode="dark"] .nav:hover,body[data-color-mode="dark"] .nav.active
       <h2 class="payment-section-title" id="payoutStatusTitle"><span class="payment-section-number" aria-hidden="true">06</span>Payout status</h2>
       <p>Seller payouts require a verified marketplace payout provider and real provider records.</p>
       <div id="payoutStatus" class="payment-state">Payout status is unavailable: no marketplace payout provider is integrated, so PrimeFlip has no payout records to display.</div>
+    </section>
+    <section class="settings-section">
+      <h2>Appearance</h2><p>Choose how PrimeFlip looks on this device.</p>
+      <div class="theme-options" role="group" aria-label="Color theme">
+        <button type="button" data-theme-choice="light" aria-pressed="false">Light mode</button>
+        <button type="button" data-theme-choice="dark" aria-pressed="false">Dark mode</button>
+        <button type="button" data-theme-choice="system" aria-pressed="false">System default</button>
+      </div>
+    </section>
+    <section class="settings-section">
+      <h2>Regional preferences</h2><p>Shopify provides the authoritative product currency and checkout totals.</p>
+      <div class="settings-row"><div><strong>Website language</strong><small>English is currently the available website language.</small></div><select aria-label="Website language" disabled><option>English</option></select></div>
+      <div class="settings-row"><div><strong>Currency</strong><small>Prices use the Shopify store currency. Currency conversion and localized checkout are not configured.</small></div><span class="text-btn">Store currency</span></div>
+    </section>
+    <section class="settings-section">
+      <h2>Notifications</h2><p>These choices are saved on this browser only. Email, push, order, and message notifications are not connected yet.</p>
+      <div id="notificationPreferences"></div>
+    </section>
+    <section class="settings-section">
+      <h2>Account &amp; security</h2><p id="settingsAccountStatus">Sign in to manage your account security.</p>
+      <div class="settings-actions"><button type="button" onclick="openAuth()">Sign in / create account</button><button type="button" onclick="sendPasswordReset()">Send password reset link</button><button type="button" onclick="showAccountDataNotice()">Data &amp; privacy options</button><button type="button" onclick="showSupportNotice()">Contact support</button></div>
     </section>
     <section class="settings-section">
       <h2>Help &amp; safety</h2><p>Support and reporting submissions need a connected support channel; this static site currently has no support inbox configured.</p>
@@ -948,6 +948,6 @@ render();
 initializeSettings();
 initializeGoogleAuth();
 </script>
-<script src="primeflip-shopify.js?v=automatic-listing"></script>
+<script src="primeflip-shopify.js?v=payment-settings-renderer-2"></script>
 </body>
 </html>

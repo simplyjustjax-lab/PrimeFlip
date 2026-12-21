@@ -557,6 +557,7 @@
       myListings: "myListingsPage",
       cart: "cartPage",
       profile: "profilePage",
+      settings: "settingsPage",
     };
     Object.entries(pages).forEach(([name, id]) => {
       const page = document.getElementById(id);

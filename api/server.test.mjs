@@ -27,6 +27,7 @@ function listing(overrides = {}) {
 
 test("settings exposes six safe and interactive payment sections", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const shopifyScript = readFileSync(new URL("../primeflip-shopify.js", import.meta.url), "utf8");
   const sectionIds = [
     "paymentMethodsTitle",
     "billingInformationTitle",
@@ -43,6 +44,7 @@ test("settings exposes six safe and interactive payment sections", () => {
   assert.match(html, /onclick="loadPaymentSettings\(\)"/);
   assert.match(html, /onclick="loadMorePaymentHistory\(\)"/);
   assert.match(html, /no marketplace payout provider is integrated/);
+  assert.match(shopifyScript, /settings:\s*"settingsPage"/);
   const settings = html.slice(html.indexOf('<section class="settings-page"'), html.indexOf("</main>"));
   assert.doesNotMatch(settings, /name=["'](?:cardNumber|cvv|bankAccount|routingNumber)|autocomplete=["']cc-(?:number|csc)/i);
 });
