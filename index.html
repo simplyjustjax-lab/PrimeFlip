@@ -146,6 +146,11 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
 .settings-actions{display:flex;gap:9px;flex-wrap:wrap}
 .settings-actions button{border:1px solid var(--line);border-radius:9px;background:#fff;padding:9px 12px;font-size:12px;font-weight:750}
 .settings-row button{border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 11px;font-size:11px;font-weight:750;color:var(--ink)}
+.settings-feature-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.settings-feature{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #eee9f2}
+.settings-feature strong{font-size:12px}
+.settings-status{flex:none;border:1px solid #ded5e9;border-radius:999px;padding:4px 8px;color:#675879;font-size:10px;font-weight:800;white-space:nowrap}
+@media(max-width:620px){.settings-feature-list{grid-template-columns:1fr}}
 body[data-theme="dark"]{--ink:#f3eef8;--muted:#bcb2c8;--line:#70667c;--paper:#211d27;--bg:#15121a;--lav:#392d49;--lav2:#58466f;color-scheme:dark}
 body[data-theme="dark"] .sidebar,body[data-theme="dark"] .topbar,body[data-theme="dark"] .product,body[data-theme="dark"] .settings-section,body[data-theme="dark"] .seller-card,body[data-theme="dark"] .seller-row,body[data-theme="dark"] .cart-summary,body[data-theme="dark"] .cart-line,body[data-theme="dark"] .modal,body[data-theme="dark"] .settings-row button,body[data-theme="dark"] .settings-actions button,body[data-theme="dark"] .theme-options button{background:#211d27;color:var(--ink)}
 body[data-theme="dark"] .modal-actions{background:#211d27;border-color:#39323f}
@@ -168,6 +173,9 @@ body[data-color-mode="dark"] :is(.sidebar,.topbar,.product,.settings-section,.se
 body[data-color-mode="dark"] :is(.settings-row select,#searchSort,input:not([type="checkbox"]),select,textarea){
  background-color:var(--surface-raised);color:var(--ink);border-color:var(--line)
 }
+body[data-color-mode="dark"] .settings-feature{border-color:#39323f}
+body[data-color-mode="dark"] .settings-feature strong{color:var(--ink)}
+body[data-color-mode="dark"] .settings-status{color:var(--ink);border-color:var(--line)}
 body[data-color-mode="dark"] #searchSort option{background-color:var(--surface-raised);color:var(--ink)}
 body[data-color-mode="dark"] :is(.private-listing-details h3,.private-listing-details p,.private-listing-details strong,.nav,.navlabel,.tagline,.category,.category b,.home-shortcuts button,.home-shortcuts b,.home-shortcuts small,.profile-copy h1,.profile-copy p,.seller-row-info h3,.seller-row-info p,.product-info,.product-info small,.product-info h3,.product-title,.cart-line h3,.cart-line small,.cart-summary h3,.settings-section h2,.settings-section p,.settings-row strong,.settings-row small,.settings-intro,.plain,.text-btn,.eyebrow,.profile-contact-note,.notice,.side-note strong,.side-note p,.search,.cart-remove,.cart-warning,.listing-status,.profile-empty){
  color:var(--ink)!important
@@ -335,21 +343,71 @@ body[data-color-mode="dark"] .nav:hover,body[data-color-mode="dark"] .nav.active
       <div id="notificationPreferences"></div>
     </section>
     <section class="settings-section">
-      <h2>Account &amp; security</h2><p id="settingsAccountStatus">Sign in to manage your account security.</p>
-      <div class="settings-actions"><button type="button" onclick="openAuth()">Sign in / create account</button><button type="button" onclick="sendPasswordReset()">Send password reset link</button><button type="button" onclick="showAccountDataNotice()">Data &amp; privacy options</button><button type="button" onclick="showSupportNotice()">Contact support</button></div>
+      <h2>Profile &amp; sign-in</h2><p id="settingsAccountStatus">Sign in to manage your account security.</p>
+      <div class="settings-actions">
+        <button type="button" onclick="openAuth()">Sign in / create account</button>
+        <button type="button" onclick="changeAccountUsername()">Change username</button>
+        <button type="button" onclick="changeAccountEmail()">Change email</button>
+        <button type="button" onclick="changeAccountPassword()">Change password</button>
+        <button type="button" onclick="sendPasswordReset()">Email password reset link</button>
+        <button type="button" onclick="sendAccountVerification()">Verify email</button>
+        <button type="button" onclick="signOutUser()">Log out</button>
+      </div>
+      <div class="settings-feature-list" style="margin-top:12px">
+        <div class="settings-feature"><strong>Change profile picture</strong><span class="settings-status">Not connected</span></div>
+        <div class="settings-feature"><strong>Phone number</strong><span class="settings-status">Not connected</span></div>
+        <div class="settings-feature"><strong>Login activity</strong><span class="settings-status">Not available</span></div>
+        <div class="settings-feature"><strong>Active sessions</strong><span class="settings-status">Not available</span></div>
+        <div class="settings-feature"><strong>Two-factor authentication</strong><span class="settings-status">Not configured</span></div>
+        <div class="settings-feature"><strong>Blocked users</strong><span class="settings-status">Not connected</span></div>
+        <div class="settings-feature"><strong>Privacy preferences</strong><span class="settings-status">Not connected</span></div>
+        <div class="settings-feature"><strong>Data download</strong><span class="settings-status">Not available</span></div>
+        <div class="settings-feature"><strong>Account deletion</strong><span class="settings-status">Not available</span></div>
+      </div>
     </section>
     <section class="settings-section">
-      <h2>Payments &amp; seller payouts</h2><p>Payments are processed by Shopify checkout. PrimeFlip does not maintain payment methods, billing records, transaction/refund history, or payout accounts in this site.</p>
-      <div class="settings-notice">Manage buyer payment methods, billing information, orders, refunds, and seller payouts through the Shopify account or checkout associated with your purchase. No payout status is shown here unless a secure seller payments service is connected.</div>
+      <h2>Payments &amp; seller payouts</h2><p>Payments are processed by Shopify checkout. PrimeFlip does not store payment credentials or payout details.</p>
+      <div class="settings-feature-list">
+        <div class="settings-feature"><strong>Payment methods</strong><span class="settings-status">Shopify checkout</span></div>
+        <div class="settings-feature"><strong>Billing information</strong><span class="settings-status">Shopify checkout</span></div>
+        <div class="settings-feature"><strong>Transaction history</strong><span class="settings-status">Not connected</span></div>
+        <div class="settings-feature"><strong>Refund history</strong><span class="settings-status">Not connected</span></div>
+        <div class="settings-feature"><strong>Seller payout information</strong><span class="settings-status">Not configured</span></div>
+        <div class="settings-feature"><strong>Payout status</strong><span class="settings-status">Not available</span></div>
+      </div>
+      <div class="settings-notice" style="margin-top:12px">Manage payment details and billing through Shopify checkout. PrimeFlip has no marketplace payout service, so it cannot show seller payout information or status.</div>
     </section>
     <section class="settings-section">
-      <h2>Help &amp; safety</h2><p>Support and reporting submissions need a connected support channel; this static site currently has no support inbox configured.</p>
-      <div class="settings-actions"><button type="button" onclick="showSupportNotice()">Help center</button><button type="button" onclick="showSupportNotice()">Report a problem</button><button type="button" onclick="showSupportNotice()">Report a seller or product</button></div>
-      <div class="settings-notice" style="margin-top:12px">Frequently asked questions, terms of service, and privacy policy pages have not been published yet.</div>
+      <h2>Help, policies &amp; reports</h2><p>Support and report intake need a configured support channel. These actions do not submit a report yet.</p>
+      <div class="settings-actions">
+        <button type="button" onclick="showSupportNotice()">Contact support</button>
+        <button type="button" onclick="showSupportNotice()">Help center</button>
+        <button type="button" onclick="showSupportNotice()">Report a problem</button>
+        <button type="button" onclick="showSupportNotice()">Report a seller</button>
+        <button type="button" onclick="showSupportNotice()">Report a product</button>
+      </div>
+      <div class="settings-feature-list" style="margin-top:12px">
+        <div class="settings-feature"><strong>Frequently asked questions</strong><span class="settings-status">Not published</span></div>
+        <div class="settings-feature"><strong>Terms of service</strong><span class="settings-status">Not published</span></div>
+        <div class="settings-feature"><strong>Privacy policy</strong><span class="settings-status">Not published</span></div>
+      </div>
     </section>
     <section class="settings-section">
-      <h2>Admin tools</h2><p>Administrative actions require trusted server-side roles and audit logging. They are intentionally unavailable in this client-only storefront.</p>
-      <div class="settings-notice">Not connected: manage users; ban or suspend accounts; approve sellers; approve or remove listings; manage reported products or users; view transactions; manage refunds or commissions; publish website announcements; view analytics; manage roles and permissions. These controls must be implemented in a protected admin service before they can be used.</div>
+      <h2>Admin-only tools</h2><p>Admin actions must be protected by server-side role checks and audit logging. No admin controls are exposed to shoppers.</p>
+      <div class="settings-feature-list">
+        <div class="settings-feature"><strong>Manage users</strong><span class="settings-status">Admin service needed</span></div>
+        <div class="settings-feature"><strong>Ban or suspend accounts</strong><span class="settings-status">Admin service needed</span></div>
+        <div class="settings-feature"><strong>Approve seller accounts</strong><span class="settings-status">Admin service needed</span></div>
+        <div class="settings-feature"><strong>Approve or remove listings</strong><span class="settings-status">Admin service needed</span></div>
+        <div class="settings-feature"><strong>Manage reported products</strong><span class="settings-status">Admin service needed</span></div>
+        <div class="settings-feature"><strong>Manage reported users</strong><span class="settings-status">Admin service needed</span></div>
+        <div class="settings-feature"><strong>View transactions</strong><span class="settings-status">Admin service needed</span></div>
+        <div class="settings-feature"><strong>Manage refunds</strong><span class="settings-status">Admin service needed</span></div>
+        <div class="settings-feature"><strong>Manage commissions</strong><span class="settings-status">Admin service needed</span></div>
+        <div class="settings-feature"><strong>Manage website announcements</strong><span class="settings-status">Admin service needed</span></div>
+        <div class="settings-feature"><strong>View website analytics</strong><span class="settings-status">Admin service needed</span></div>
+        <div class="settings-feature"><strong>Manage roles and permissions</strong><span class="settings-status">Admin service needed</span></div>
+      </div>
     </section>
   </section>
 </div>
@@ -424,6 +482,100 @@ function showAccountDataNotice(){
 function showSupportNotice(){
  showMessage('PrimeFlip support and report intake are not connected yet. No report was sent. Contact the site owner through the support channel listed on the official website.');
 }
+function openAccountForm({title,description,label,type='text',autocomplete,submit,minLength=1,maxLength=254}){
+ if(!firebaseAuth||!signedInUser){showMessage('Sign in before changing account details.');return;}
+ document.getElementById('modalTitle').textContent=title;
+ document.getElementById('modalText').textContent=description;
+ const fields=document.getElementById('modalFields');
+ fields.replaceChildren();
+ const inputLabel=document.createElement('label');
+ inputLabel.textContent=label;
+ inputLabel.htmlFor='accountSettingInput';
+ inputLabel.style.cssText='display:block;font-size:12px;font-weight:800';
+ const input=document.createElement('input');
+ input.id='accountSettingInput';
+ input.type=type;
+ input.autocomplete=autocomplete||'off';
+ input.minLength=minLength;
+ input.maxLength=maxLength;
+ input.required=true;
+ fields.append(inputLabel,input);
+ document.getElementById('modalAction').textContent='Save';
+ document.getElementById('modalAction').onclick=async()=>{
+  const value=input.type==='password'?input.value:input.value.trim();
+  if(!value){input.focus();return;}
+  try{await submit(value);}
+  catch(error){
+   const code=error.code||'unknown Firebase error';
+   console.error(`${title} failed (${code}).`);
+   showMessage(code==='auth/requires-recent-login'
+    ?'For security, sign out and sign back in, then retry this change.'
+    :`${title} failed (${code}). Check your account and try again.`);
+  }
+ };
+ document.getElementById('overlay').style.display='flex';
+ input.focus();
+}
+function changeAccountUsername(){
+ openAccountForm({
+  title:'Change username',
+  description:'This updates the display name on your Firebase account.',
+  label:'Username',
+  autocomplete:'nickname',
+  maxLength:60,
+  submit:async username=>{
+   await signedInUser.updateProfile({displayName:username});
+   signedInUser=firebaseAuth.currentUser;
+   renderAuthActions();
+   showMessage('Your username was updated.');
+  }
+ });
+}
+function changeAccountEmail(){
+ openAccountForm({
+  title:'Change email',
+  description:'Firebase will send a verification link to the new address. The change takes effect after you verify it.',
+  label:'New email address',
+  type:'email',
+  autocomplete:'email',
+  submit:async email=>{
+   if(typeof signedInUser.verifyBeforeUpdateEmail!=='function'){
+    showMessage('This Firebase version does not support verified email changes. Update the Firebase SDK before trying again.');
+    return;
+   }
+   await signedInUser.verifyBeforeUpdateEmail(email);
+   showMessage(`A verification link was sent to ${email}. Your account email changes after you confirm it.`);
+  }
+ });
+}
+function changeAccountPassword(){
+ openAccountForm({
+  title:'Change password',
+  description:'Choose a new password with at least 6 characters. Firebase may ask you to sign in again first.',
+  label:'New password',
+  type:'password',
+  autocomplete:'new-password',
+  minLength:6,
+  maxLength:128,
+  submit:async password=>{
+   await signedInUser.updatePassword(password);
+   showMessage('Your password was updated.');
+  }
+ });
+}
+async function sendAccountVerification(){
+ if(!firebaseAuth||!signedInUser){showMessage('Sign in before verifying your email.');return;}
+ if(!signedInUser.email){showMessage('There is no email address on this sign-in method to verify.');return;}
+ if(signedInUser.emailVerified){showMessage('Your email address is already verified.');return;}
+ try{
+  await signedInUser.sendEmailVerification();
+  showMessage(`A verification link was sent to ${signedInUser.email}.`);
+ }catch(error){
+  const code=error.code||'unknown Firebase error';
+  console.error(`Email verification could not be sent (${code}).`);
+  showMessage(`Email verification could not be sent (${code}). Check Firebase Authentication settings and try again.`);
+ }
+}
 async function sendPasswordReset(){
  if(!firebaseAuth||!signedInUser?.email){showMessage('Sign in with an email account before requesting a password reset.');return;}
  try{
@@ -466,7 +618,7 @@ function renderAuthActions(){
  const host=document.getElementById('authActions');
  if(!host)return;
  const accountStatus=document.getElementById('settingsAccountStatus');
- if(accountStatus)accountStatus.textContent=signedInUser?`Signed in as ${signedInUser.email||signedInUser.displayName||'your account'}. Password reset, two-factor authentication, and active-session controls are not configured here.`:'Sign in to manage your account security.';
+ if(accountStatus)accountStatus.textContent=signedInUser?`Signed in as ${signedInUser.email||signedInUser.displayName||'your account'} · Email ${signedInUser.emailVerified?'verified':'not verified'}.`:'Sign in to manage your account security.';
  host.replaceChildren();
  if(signedInUser){
   const label=document.createElement('span');
@@ -637,7 +789,7 @@ async function confirmPhoneVerificationCode(){
  }
 }
 function signOutUser(){
- if(!firebaseAuth)return;
+ if(!firebaseAuth){showMessage('Sign-in is not configured, so there is no PrimeFlip account to log out of.');return;}
  firebaseAuth.signOut().catch(error=>{
   console.error('Firebase sign-out failed.',error);
   showMessage('PrimeFlip could not sign you out. Refresh the page and try again.');
