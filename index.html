@@ -156,6 +156,41 @@ body[data-theme="dark"] .home-welcome,body[data-theme="dark"] .shop-banner,body[
 body[data-theme="dark"] .home-welcome p,body[data-theme="dark"] .shop-banner p{color:#d2c8dd}
 @media(prefers-color-scheme:dark){body[data-theme="system"]{--ink:#f3eef8;--muted:#bcb2c8;--line:#70667c;--paper:#211d27;--bg:#15121a;--lav:#392d49;--lav2:#58466f;color-scheme:dark}body[data-theme="system"] .sidebar,body[data-theme="system"] .topbar,body[data-theme="system"] .product,body[data-theme="system"] .settings-section,body[data-theme="system"] .seller-card,body[data-theme="system"] .seller-row,body[data-theme="system"] .cart-summary,body[data-theme="system"] .cart-line,body[data-theme="system"] .modal,body[data-theme="system"] .settings-row button,body[data-theme="system"] .settings-actions button,body[data-theme="system"] .theme-options button{background:#211d27;color:var(--ink)}body[data-theme="system"] .modal-actions{background:#211d27;border-color:#39323f}body[data-theme="system"] .settings-row{border-color:#39323f}body[data-theme="system"] input,body[data-theme="system"] select,body[data-theme="system"] textarea{background:#292430;color:var(--ink);border-color:#70667c}body[data-theme="system"] .search,body[data-theme="system"] .category,body[data-theme="system"] .add,body[data-theme="system"] .heart,body[data-theme="system"] .secondary,body[data-theme="system"] .profile-actions button{background:#292430;color:var(--ink)!important}body[data-theme="system"] .home-welcome,body[data-theme="system"] .shop-banner,body[data-theme="system"] .collection-hero,body[data-theme="system"] .profile-hero,body[data-theme="system"] .cart-heading,body[data-theme="system"] .seller-directory-head{background:linear-gradient(120deg,#30253e,#211d27)}body[data-theme="system"] .home-welcome p,body[data-theme="system"] .shop-banner p{color:#d2c8dd}}
 
+/* Use one resolved dark-mode state so fixed light-theme colors cannot hide text. */
+body[data-color-mode="dark"]{
+ --ink:#f3eef8;--muted:#c3bacd;--line:#71677d;--paper:#211d27;--bg:#15121a;
+ --lav:#392d49;--lav2:#58466f;--surface:#211d27;--surface-raised:#292430;
+ --surface-soft:#30253e;--accent-text:#d6c3f4;color-scheme:dark
+}
+body[data-color-mode="dark"] :is(.sidebar,.topbar,.product,.settings-section,.seller-card,.seller-row,.cart-summary,.cart-line,.modal,.private-listings-head,.private-listing-row,.private-listing-actions button,.my-listing-profile,.home-stats>div,.category,.home-shortcuts button,.hero-stamp,.floating-tag,.search,.settings-row button,.settings-actions button,.theme-options button,.profile-actions button,.add,.heart,.secondary){
+ background-color:var(--surface);color:var(--ink)!important
+}
+body[data-color-mode="dark"] :is(.settings-row select,#searchSort,input:not([type="checkbox"]),select,textarea){
+ background-color:var(--surface-raised);color:var(--ink);border-color:var(--line)
+}
+body[data-color-mode="dark"] :is(.private-listing-details h3,.private-listing-details p,.private-listing-details strong,.nav,.navlabel,.tagline,.category,.category b,.home-shortcuts button,.home-shortcuts b,.home-shortcuts small,.profile-copy h1,.profile-copy p,.seller-row-info h3,.seller-row-info p,.product-info,.product-info small,.product-info h3,.product-title,.cart-line h3,.cart-line small,.cart-summary h3,.settings-section h2,.settings-section p,.settings-row strong,.settings-row small,.settings-intro,.plain,.text-btn,.eyebrow,.profile-contact-note,.notice,.side-note strong,.side-note p,.search,.cart-remove,.cart-warning,.listing-status,.profile-empty){
+ color:var(--ink)!important
+}
+body[data-color-mode="dark"] :is(.home-welcome,.shop-banner,.collection-hero,.profile-hero,.cart-heading,.seller-directory-head){background:linear-gradient(120deg,var(--surface-soft),var(--surface))}
+body[data-color-mode="dark"] :is(.home-welcome p,.shop-banner p){color:#e0d7e9}
+body[data-color-mode="dark"] :is(.product-art,.cart-thumb,.private-listing-thumb,.seller-row-avatar,.seller-card .seller-avatar){background:var(--surface-raised);color:var(--ink)}
+body[data-color-mode="dark"] :is(.side-note,.notice,.safety-box,.profile-contact-note,.settings-notice){background:var(--surface-soft);color:#e0d7e9;border-color:var(--line)}
+body[data-color-mode="dark"] :is(.primary,.side-note button){background:#58466f;color:#fff;border-color:#8f78aa}
+body[data-color-mode="dark"] .settings-switch:not(:checked){background:#645a70}
+body[data-color-mode="dark"] .settings-switch:checked{background:#8154c7}
+body[data-color-mode="dark"] :is(.message-btn,.report-link){background:var(--surface-soft);color:var(--accent-text)!important;border-color:var(--line)}
+body[data-color-mode="dark"] .private-listing-actions .remove-listing-btn{color:#ffb8c2!important;border-color:#8f5360}
+body[data-color-mode="dark"] .auth-safe-note{background:var(--surface-soft);color:var(--muted)}
+body[data-color-mode="dark"] .auth-section-label,body[data-color-mode="dark"] .auth-divider{color:var(--muted)}
+body[data-color-mode="dark"] .auth-buttons button,
+body[data-color-mode="dark"] .auth-buttons button:first-child,
+body[data-color-mode="dark"] .auth-buttons button:nth-child(2),
+body[data-color-mode="dark"] .auth-email-actions .auth-create,
+body[data-color-mode="dark"] .auth-email-actions .auth-login{background:#fff!important;color:#17131e!important}
+body[data-color-mode="dark"] .modal-actions{background:var(--surface);border-color:#39323f}
+body[data-color-mode="dark"] .settings-row{border-color:#39323f}
+body[data-color-mode="dark"] .nav:hover,body[data-color-mode="dark"] .nav.active{background:#392d49;color:#fff!important}
+
 /* Auth screen: keep every provider and email action button white */
 .auth-buttons button,
 .auth-buttons button:first-child,
@@ -356,6 +391,9 @@ function saveAccountPreferences(){
 }
 function applyTheme(){
  document.body.dataset.theme=accountPreferences.theme;
+ document.body.dataset.colorMode=accountPreferences.theme==='system'
+  ?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')
+  :accountPreferences.theme;
  document.querySelectorAll('[data-theme-choice]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeChoice===accountPreferences.theme)));
 }
 function renderNotificationPreferences(){
@@ -369,6 +407,9 @@ function renderNotificationPreferences(){
 }
 function initializeSettings(){
  applyTheme();
+ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{
+  if(accountPreferences.theme==='system')applyTheme();
+ });
  renderNotificationPreferences();
  document.querySelectorAll('[data-theme-choice]').forEach(button=>button.addEventListener('click',()=>{
   accountPreferences.theme=button.dataset.themeChoice;
