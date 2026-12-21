@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createSign, generateKeyPairSync } from "node:crypto";
+import { readFileSync } from "node:fs";
 import {
   createListingServer,
   HttpError,
@@ -23,6 +24,28 @@ function listing(overrides = {}) {
     ...overrides,
   };
 }
+
+test("settings exposes six safe and interactive payment sections", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const sectionIds = [
+    "paymentMethodsTitle",
+    "billingInformationTitle",
+    "transactionHistoryTitle",
+    "refundHistoryTitle",
+    "sellerPayoutInformationTitle",
+    "payoutStatusTitle",
+  ];
+  for (const id of sectionIds) assert.match(html, new RegExp(`aria-labelledby="${id}"`));
+  for (const id of ["billingInformation", "transactionHistory", "refundHistory", "payoutStatus"]) {
+    assert.match(html, new RegExp(`id="${id}"`));
+  }
+  assert.match(html, /onclick="startSecureCheckout\(\)"/);
+  assert.match(html, /onclick="loadPaymentSettings\(\)"/);
+  assert.match(html, /onclick="loadMorePaymentHistory\(\)"/);
+  assert.match(html, /no marketplace payout provider is integrated/);
+  const settings = html.slice(html.indexOf('<section class="settings-page"'), html.indexOf("</main>"));
+  assert.doesNotMatch(settings, /name=["'](?:cardNumber|cvv|bankAccount|routingNumber)|autocomplete=["']cc-(?:number|csc)/i);
+});
 
 test("validates and normalizes a Shopify listing", () => {
   const result = validateListingInput(listing());
@@ -83,6 +106,8 @@ test("verifies the Firebase ID token signature, issuer, and project", async () =
     aud: projectId,
     iss: `https://securetoken.google.com/${projectId}`,
     sub: "seller-123",
+    email: "seller@example.com",
+    email_verified: true,
     exp: now + 3600,
     iat: now - 60,
     auth_time: now - 60,
@@ -101,9 +126,157 @@ test("verifies the Firebase ID token signature, issuer, and project", async () =
   });
   try {
     const result = await verifyFirebaseIdToken(`${signingInput}.${signature}`, projectId, now);
-    assert.deepEqual(result, { uid: "seller-123" });
+    assert.deepEqual(result, { uid: "seller-123", email: "seller@example.com", emailVerified: true });
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("serves only the verified buyer's real Shopify purchase and refund history", async () => {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const projectId = "primeflip-payments-project";
+  const previousEnvironment = {
+    FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,
+    SHOPIFY_STORE_DOMAIN: process.env.SHOPIFY_STORE_DOMAIN,
+    SHOPIFY_ADMIN_ACCESS_TOKEN: process.env.SHOPIFY_ADMIN_ACCESS_TOKEN,
+  };
+  process.env.FIREBASE_PROJECT_ID = projectId;
+  process.env.SHOPIFY_STORE_DOMAIN = "primeflip-15.myshopify.com";
+  process.env.SHOPIFY_ADMIN_ACCESS_TOKEN = "private-payments-test-token";
+  const createToken = (emailVerified, kid = "payments-test-key") => {
+    const now = Math.floor(Date.now() / 1000);
+    const header = Buffer.from(JSON.stringify({ alg: "RS256", kid })).toString("base64url");
+    const claims = Buffer.from(JSON.stringify({
+      aud: projectId,
+      iss: `https://securetoken.google.com/${projectId}`,
+      sub: "buyer-123",
+      email: "buyer@example.com",
+      email_verified: emailVerified,
+      exp: now + 3600,
+      iat: now,
+      auth_time: now,
+    })).toString("base64url");
+    const signingInput = `${header}.${claims}`;
+    const signer = createSign("RSA-SHA256");
+    signer.update(signingInput);
+    signer.end();
+    return `${signingInput}.${signer.sign(privateKey).toString("base64url")}`;
+  };
+  const originalFetch = globalThis.fetch;
+  let shopifyRequests = 0;
+  let shopifyVariables;
+  globalThis.fetch = async (url, options = {}) => {
+    const requestUrl = String(url);
+    if (requestUrl.startsWith("http://127.0.0.1:")) return originalFetch(url, options);
+    if (requestUrl.includes("securetoken@system.gserviceaccount.com")) {
+      return new Response(JSON.stringify({
+        "payments-test-key": publicKey.export({ type: "spki", format: "pem" }),
+      }), { status: 200, headers: { "Cache-Control": "public, max-age=3600" } });
+    }
+    if (requestUrl.includes("/admin/api/")) {
+      shopifyRequests += 1;
+      shopifyVariables = JSON.parse(options.body).variables;
+      if (shopifyVariables.after) {
+        return new Response(JSON.stringify({
+          data: {
+            shop: { currencyCode: "USD" },
+            orders: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } },
+          },
+        }));
+      }
+      return new Response(JSON.stringify({
+        data: {
+          shop: { currencyCode: "USD" },
+          orders: {
+            edges: [{
+              cursor: "order-cursor",
+              node: {
+                id: "gid://shopify/Order/1",
+                name: "#1001",
+                createdAt: "2026-12-01T10:00:00Z",
+                displayFinancialStatus: "PARTIALLY_REFUNDED",
+                currentTotalPriceSet: { shopMoney: { amount: "42.50", currencyCode: "USD" } },
+                billingAddress: { name: "Buyer", address1: "1 Main St", address2: null, city: "Town", provinceCode: "CA", zip: "90000", countryCodeV2: "US" },
+                lineItems: { nodes: [{ title: "Used hiking boots", quantity: 1 }] },
+                refunds: [{
+                  id: "gid://shopify/Refund/1",
+                  createdAt: "2026-12-02T10:00:00Z",
+                  totalRefundedSet: { shopMoney: { amount: "7.50", currencyCode: "USD" } },
+                  transactions: [{ status: "SUCCESS", kind: "REFUND" }],
+                }],
+              },
+            }, {
+              cursor: "pending-cursor",
+              node: { id: "pending-order", displayFinancialStatus: "PENDING", refunds: [] },
+            }],
+            pageInfo: { hasNextPage: true, endCursor: "order-cursor" },
+          },
+        },
+      }));
+    }
+    throw new Error(`Unexpected mocked request: ${requestUrl}`);
+  };
+  await assert.rejects(
+    verifyFirebaseIdToken(createToken(true, "payments-cache-reset"), projectId),
+    (error) => error instanceof HttpError && error.status === 401,
+  );
+  const server = createListingServer({ origins: new Set(["https://primeflip.example"]) });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const address = server.address();
+    const endpoint = `http://127.0.0.1:${address.port}/api/payments`;
+    const denied = await fetch(endpoint, {
+      headers: { Origin: "https://primeflip.example", Authorization: `Bearer ${createToken(false)}` },
+    });
+    assert.equal(denied.status, 403);
+    assert.equal(shopifyRequests, 0);
+
+    const response = await fetch(endpoint, {
+      headers: { Origin: "https://primeflip.example", Authorization: `Bearer ${createToken(true)}` },
+    });
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.orders.length, 1);
+    assert.equal(result.orders[0].orderNumber, "#1001");
+    assert.equal(result.orders[0].amount, "42.50");
+    assert.equal(result.orders[0].items[0].title, "Used hiking boots");
+    assert.equal(result.refunds[0].amount, "7.50");
+    assert.equal(result.refunds[0].status, "completed");
+    assert.deepEqual(result.latestBillingAddress, {
+      name: "Buyer", address1: "1 Main St", address2: null, city: "Town",
+      provinceCode: "CA", zip: "90000", countryCodeV2: "US",
+    });
+    assert.equal(result.hasNextPage, true);
+    assert.equal(result.nextCursor, "order-cursor");
+    assert.equal(shopifyVariables.query, 'email:"buyer@example.com"');
+    assert.equal(shopifyVariables.after, null);
+    assert.doesNotMatch(JSON.stringify(result), /private-payments-test-token|cardNumber|cvv/i);
+
+    const nextPage = await fetch(`${endpoint}?after=order-cursor`, {
+      headers: { Origin: "https://primeflip.example", Authorization: `Bearer ${createToken(true)}` },
+    });
+    assert.equal(nextPage.status, 200);
+    const nextPageResult = await nextPage.json();
+    assert.deepEqual(nextPageResult.orders, []);
+    assert.equal(nextPageResult.hasNextPage, false);
+    assert.equal(shopifyVariables.after, "order-cursor");
+
+    const invalidCursor = await fetch(`${endpoint}?after=unsafe%20cursor`, {
+      headers: { Origin: "https://primeflip.example", Authorization: `Bearer ${createToken(true)}` },
+    });
+    assert.equal(invalidCursor.status, 400);
+    const writeAttempt = await fetch(endpoint, {
+      method: "POST",
+      headers: { Origin: "https://primeflip.example", Authorization: `Bearer ${createToken(true)}` },
+    });
+    assert.equal(writeAttempt.status, 405);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previousEnvironment)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 });
 

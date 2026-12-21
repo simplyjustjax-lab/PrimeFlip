@@ -146,6 +146,39 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
 .settings-actions{display:flex;gap:9px;flex-wrap:wrap}
 .settings-actions button{border:1px solid var(--line);border-radius:9px;background:#fff;padding:9px 12px;font-size:12px;font-weight:750}
 .settings-row button{border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 11px;font-size:11px;font-weight:750;color:var(--ink)}
+.payment-section-title{display:flex;align-items:center;gap:10px}
+.payment-section-number{width:30px;height:30px;display:grid;place-items:center;flex:none;border:1.5px solid #211b29;border-radius:9px;background:#f5efff;color:#211b29;font-size:11px;font-weight:850}
+.payment-method-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.payment-method{border:1px solid var(--line);border-radius:11px;padding:12px}
+.payment-method strong,.payment-method small{display:block}
+.payment-method strong{font-size:13px}
+.payment-method small{font-size:11px;color:var(--muted);line-height:1.4;margin-top:4px}
+.payment-toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.payment-toolbar a,.payment-toolbar button{min-height:38px;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #211b29;border-radius:9px;padding:8px 12px;background:#fff;color:#211b29;text-decoration:none;font-size:12px;font-weight:800;cursor:pointer}
+.payment-toolbar a[hidden]{display:none}
+.payment-state{border:1px dashed var(--line);border-radius:11px;padding:15px;color:var(--muted);font-size:12px;line-height:1.55}
+.payment-record{border:1px solid var(--line);border-radius:11px;margin:9px 0;background:#fff}
+.payment-record summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;cursor:pointer;list-style:none}
+.payment-record summary::-webkit-details-marker{display:none}
+.payment-record summary strong,.payment-record summary small{display:block}
+.payment-record summary strong{font-size:13px}
+.payment-record summary small,.payment-record-content{font-size:11px;color:var(--muted);line-height:1.55}
+.payment-record-content{border-top:1px solid var(--line);padding:11px 12px}
+.payment-record-content ul{margin:5px 0 0;padding-left:18px}
+.payment-status{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:4px 8px;font-size:10px;font-weight:800;white-space:nowrap;color:var(--ink)}
+.payment-status[data-status="completed"]{background:#edf8ef}
+.payment-status[data-status="pending"],.payment-status[data-status="processing"]{background:#fff7e6}
+.payment-status[data-status="failed"]{background:#fff0f1}
+.payment-record-amount{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.payment-record .summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px}
+.payment-next{margin-top:9px}
+.payment-next[hidden]{display:none}
+@media(max-width:600px){.settings-section{padding:15px}.payment-record summary{align-items:flex-start;flex-direction:column}.payment-record summary .payment-record-amount{width:100%;justify-content:space-between}.payment-toolbar>*{flex:1 1 100%}}
+body[data-color-mode="dark"] :is(.payment-method,.payment-record,.payment-toolbar a,.payment-toolbar button){background:var(--surface);color:var(--ink)}
+body[data-color-mode="dark"] .payment-section-number{background:var(--surface-soft);color:var(--ink);border-color:var(--line)}
+body[data-color-mode="dark"] .payment-status[data-status="completed"]{background:#1e3a2a}
+body[data-color-mode="dark"] .payment-status[data-status="pending"],body[data-color-mode="dark"] .payment-status[data-status="processing"]{background:#46391e}
+body[data-color-mode="dark"] .payment-status[data-status="failed"]{background:#482a31}
 body[data-theme="dark"]{--ink:#f3eef8;--muted:#bcb2c8;--line:#70667c;--paper:#211d27;--bg:#15121a;--lav:#392d49;--lav2:#58466f;color-scheme:dark}
 body[data-theme="dark"] .sidebar,body[data-theme="dark"] .topbar,body[data-theme="dark"] .product,body[data-theme="dark"] .settings-section,body[data-theme="dark"] .seller-card,body[data-theme="dark"] .seller-row,body[data-theme="dark"] .cart-summary,body[data-theme="dark"] .cart-line,body[data-theme="dark"] .modal,body[data-theme="dark"] .settings-row button,body[data-theme="dark"] .settings-actions button,body[data-theme="dark"] .theme-options button{background:#211d27;color:var(--ink)}
 body[data-theme="dark"] .modal-actions{background:#211d27;border-color:#39323f}
@@ -316,7 +349,7 @@ body[data-color-mode="dark"] .nav:hover,body[data-color-mode="dark"] .nav.active
     <div class="notice">Seller listings are published to the PrimeFlip storefront automatically after Shopify confirms the listing details.</div>
   </section>
   <section class="settings-page" id="settingsPage">
-    <div class="seller-directory-head"><div class="eyebrow">YOUR ACCOUNT</div><h1>Settings</h1><p>Manage your appearance and on-device preferences. Payment and marketplace account services remain securely handled by their providers.</p></div>
+    <div class="seller-directory-head"><div class="eyebrow">YOUR ACCOUNT</div><h1>Settings</h1><p>Manage your appearance, preferences, and payment activity. Shopify securely handles checkout; seller payouts are not available until a marketplace payout provider is connected.</p></div>
     <section class="settings-section">
       <h2>Appearance</h2><p>Choose how PrimeFlip looks on this device.</p>
       <div class="theme-options" role="group" aria-label="Color theme">
@@ -338,9 +371,44 @@ body[data-color-mode="dark"] .nav:hover,body[data-color-mode="dark"] .nav.active
       <h2>Account &amp; security</h2><p id="settingsAccountStatus">Sign in to manage your account security.</p>
       <div class="settings-actions"><button type="button" onclick="openAuth()">Sign in / create account</button><button type="button" onclick="sendPasswordReset()">Send password reset link</button><button type="button" onclick="showAccountDataNotice()">Data &amp; privacy options</button><button type="button" onclick="showSupportNotice()">Contact support</button></div>
     </section>
-    <section class="settings-section">
-      <h2>Payments &amp; seller payouts</h2><p>Payments are processed by Shopify checkout. PrimeFlip does not maintain payment methods, billing records, transaction/refund history, or payout accounts in this site.</p>
-      <div class="settings-notice">Manage buyer payment methods, billing information, orders, refunds, and seller payouts through the Shopify account or checkout associated with your purchase. No payout status is shown here unless a secure seller payments service is connected.</div>
+    <section class="settings-section" aria-labelledby="paymentMethodsTitle">
+      <h2 class="payment-section-title" id="paymentMethodsTitle"><span class="payment-section-number" aria-hidden="true">01</span>Payment methods</h2>
+      <p>Shopify checkout securely presents the methods enabled for this store and eligible for your region, device, and account. PrimeFlip never collects or stores card numbers or CVV.</p>
+      <div class="payment-method-list">
+        <div class="payment-method"><strong>Credit &amp; debit cards</strong><small>Availability and eligible card brands are set by Shopify and the store.</small></div>
+        <div class="payment-method"><strong>Shop Pay</strong><small>Shown by Shopify when enabled and available for your checkout.</small></div>
+        <div class="payment-method"><strong>Wallets &amp; local methods</strong><small>Apple Pay, Google Pay, and local methods may appear when enabled and eligible.</small></div>
+      </div>
+      <div class="payment-toolbar"><a id="shopifyAccountLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Open Shopify customer account</a><button type="button" onclick="startSecureCheckout()">Continue to secure Shopify checkout</button></div>
+      <div class="settings-notice" style="margin-top:11px">Eligible saved methods can only be viewed or changed through Shopify-supported account or checkout screens. PrimeFlip cannot display or edit saved card details.</div>
+    </section>
+    <section class="settings-section" aria-labelledby="billingInformationTitle">
+      <h2 class="payment-section-title" id="billingInformationTitle"><span class="payment-section-number" aria-hidden="true">02</span>Billing information</h2>
+      <p>Billing details are retrieved only from your own completed Shopify purchases. Update saved customer details in Shopify; checkout validates any information you submit.</p>
+      <div id="billingInformation" class="payment-state" aria-live="polite">Sign in with a verified email to load your Shopify billing details.</div>
+      <div class="payment-toolbar"><a class="shopify-account-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Manage details in Shopify</a></div>
+    </section>
+    <section class="settings-section" aria-labelledby="transactionHistoryTitle">
+      <h2 class="payment-section-title" id="transactionHistoryTitle"><span class="payment-section-number" aria-hidden="true">03</span>Transaction history</h2>
+      <p>Only completed paid purchases returned by Shopify are shown. Select an order to view its purchased items.</p>
+      <div id="transactionHistory" class="payment-state" aria-live="polite">Sign in with a verified email to load your purchase history.</div>
+      <div class="payment-toolbar"><button type="button" onclick="loadPaymentSettings()">Refresh payment history</button></div>
+      <button id="loadMorePayments" class="settings-row payment-next" type="button" onclick="loadMorePaymentHistory()" hidden>Load more purchases</button>
+    </section>
+    <section class="settings-section" aria-labelledby="refundHistoryTitle">
+      <h2 class="payment-section-title" id="refundHistoryTitle"><span class="payment-section-number" aria-hidden="true">04</span>Refund history</h2>
+      <p>Refund entries and statuses come from Shopify order records. PrimeFlip does not mark a refund complete unless Shopify confirms it.</p>
+      <div id="refundHistory" class="payment-state" aria-live="polite">Sign in with a verified email to load your refund history.</div>
+    </section>
+    <section class="settings-section" aria-labelledby="sellerPayoutInformationTitle">
+      <h2 class="payment-section-title" id="sellerPayoutInformationTitle"><span class="payment-section-number" aria-hidden="true">05</span>Seller payout information</h2>
+      <p>Seller onboarding is unavailable until PrimeFlip integrates and verifies a marketplace payout provider.</p>
+      <div class="settings-notice">No payout profile is connected. Do not enter bank, tax, or identity information on PrimeFlip. Shopify checkout does not split marketplace orders or pay independent sellers; no payout account information is collected here.</div>
+    </section>
+    <section class="settings-section" aria-labelledby="payoutStatusTitle">
+      <h2 class="payment-section-title" id="payoutStatusTitle"><span class="payment-section-number" aria-hidden="true">06</span>Payout status</h2>
+      <p>Seller payouts require a verified marketplace payout provider and real provider records.</p>
+      <div id="payoutStatus" class="payment-state">Payout status is unavailable: no marketplace payout provider is integrated, so PrimeFlip has no payout records to display.</div>
     </section>
     <section class="settings-section">
       <h2>Help &amp; safety</h2><p>Support and reporting submissions need a connected support channel; this static site currently has no support inbox configured.</p>
@@ -373,6 +441,7 @@ const notificationTypes=[
  ['securityAlerts','Security alerts']
 ];
 let accountPreferences=loadAccountPreferences();
+let paymentOrders=[],paymentRefunds=[],paymentNextCursor=null,paymentRequestId=0,paymentHistoryError='';
 const money=n=>"$"+n.toFixed(2);
 function loadAccountPreferences(){
  try{
@@ -406,12 +475,141 @@ function renderNotificationPreferences(){
   saveAccountPreferences();
  }));
 }
+function escapePaymentText(value){
+ return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+}
+function paymentDate(value){
+ const date=new Date(value);
+ return Number.isNaN(date.getTime())?'Date unavailable':new Intl.DateTimeFormat(undefined,{dateStyle:'medium'}).format(date);
+}
+function paymentAmount(amount,currencyCode){
+ const value=Number(amount);
+ if(!Number.isFinite(value))return 'Amount unavailable';
+ try{return new Intl.NumberFormat(undefined,{style:'currency',currency:currencyCode||'USD'}).format(value);}
+ catch{return `${value.toFixed(2)} ${currencyCode||''}`.trim();}
+}
+function shopifyAccountUrl(){
+ const domain=window.PRIMEFLIP_SHOPIFY_CONFIG?.storeDomain||'';
+ return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.myshopify\.com$/i.test(domain)?`https://${domain}/account`:'';
+}
+function updateShopifyAccountLinks(){
+ const url=shopifyAccountUrl();
+ document.querySelectorAll('#shopifyAccountLink,.shopify-account-link').forEach(link=>{
+  if(url){link.href=url;link.hidden=false;}
+  else{link.removeAttribute('href');link.hidden=true;}
+ });
+}
+function showPaymentState(id,message){
+ const host=document.getElementById(id);
+ if(host)host.textContent=message;
+}
+function renderBillingInformation(address){
+ const host=document.getElementById('billingInformation');
+ if(!host)return;
+ if(!address){
+  showPaymentState('billingInformation','Shopify has not returned billing details for a completed purchase on this account.');
+  return;
+ }
+ const lines=[address.name,address.address1,address.address2,[address.city,address.provinceCode,address.zip].filter(Boolean).join(', '),address.countryCodeV2]
+  .map(value=>String(value||'').trim()).filter(Boolean);
+ host.innerHTML=`<div>${lines.map(line=>`<div>${escapePaymentText(line)}</div>`).join('')}</div>`;
+}
+function paymentStatusLabel(status){
+ const labels={PAID:'Paid','PARTIALLY_REFUNDED':'Partially refunded',REFUNDED:'Refunded',completed:'Completed',pending:'Pending',processing:'Processing',failed:'Failed',unknown:'Status unavailable'};
+ return labels[status]||'Status unavailable';
+}
+function renderTransactionHistory(){
+ const host=document.getElementById('transactionHistory');
+ if(!host)return;
+ if(paymentHistoryError){showPaymentState('transactionHistory',paymentHistoryError);return;}
+ if(!paymentOrders.length){showPaymentState('transactionHistory',signedInUser?'No completed Shopify purchases were found for this verified account.':'Sign in with a verified email to load your purchase history.');return;}
+ host.innerHTML=paymentOrders.map(order=>{
+  const status=['PAID','PARTIALLY_REFUNDED','REFUNDED'].includes(order.status)?order.status:'unknown';
+  const items=order.items.map(item=>`<li>${escapePaymentText(item.title)} × ${escapePaymentText(item.quantity)}</li>`).join('');
+  return `<details class="payment-record"><summary><span><strong>${escapePaymentText(order.orderNumber||'Shopify order')}</strong><small>${escapePaymentText(paymentDate(order.date))}</small></span><span class="payment-record-amount"><strong>${escapePaymentText(paymentAmount(order.amount,order.currencyCode))}</strong><span class="payment-status" data-status="${status==='PAID'?'completed':status==='REFUNDED'?'completed':'pending'}">${escapePaymentText(paymentStatusLabel(status))}</span></span></summary><div class="payment-record-content"><strong>Order details</strong>${items?`<ul>${items}</ul>`:'<div>Shopify did not return item details for this order.</div>'}</div></details>`;
+ }).join('');
+}
+function renderRefundHistory(){
+ const host=document.getElementById('refundHistory');
+ if(!host)return;
+ if(paymentHistoryError){showPaymentState('refundHistory',paymentHistoryError);return;}
+ if(!paymentRefunds.length){showPaymentState('refundHistory',signedInUser?'No Shopify refund records were found for your completed purchases.':'Sign in with a verified email to load your refund history.');return;}
+ host.innerHTML=paymentRefunds.map(refund=>{
+  const status=['completed','pending','failed'].includes(refund.status)?refund.status:'unknown';
+  return `<div class="payment-record"><div class="payment-record summary"><span><strong>${escapePaymentText(refund.orderNumber||'Shopify refund')}</strong><small>${escapePaymentText(paymentDate(refund.date))}</small></span><span class="payment-record-amount"><strong>${escapePaymentText(paymentAmount(refund.amount,refund.currencyCode))}</strong><span class="payment-status" data-status="${status}">${escapePaymentText(paymentStatusLabel(status))}</span></span></div></div>`;
+ }).join('');
+}
+function renderPaymentHistory(){
+ renderBillingInformation(paymentBillingAddress);
+ renderTransactionHistory();
+ renderRefundHistory();
+ document.getElementById('loadMorePayments').hidden=!paymentNextCursor||Boolean(paymentHistoryError);
+}
+let paymentBillingAddress=null;
+async function loadPaymentSettings({append=false}={}){
+ updateShopifyAccountLinks();
+ const requestId=++paymentRequestId;
+ if(!append){
+  paymentOrders=[];paymentRefunds=[];paymentBillingAddress=null;paymentNextCursor=null;
+ }
+ paymentHistoryError='';
+ if(!signedInUser){
+  renderPaymentHistory();
+  return;
+ }
+ const apiBase=window.PRIMEFLIP_SHOPIFY_CONFIG?.listingApiUrl?.replace(/\/+$/,'');
+ if(!apiBase){
+  paymentHistoryError='Purchase and billing history is unavailable because the secure PrimeFlip service is not configured.';
+  renderPaymentHistory();
+  return;
+ }
+ const user=signedInUser;
+ if(!append){
+  showPaymentState('billingInformation','Loading billing information from Shopify…');
+  showPaymentState('transactionHistory','Loading purchases from Shopify…');
+  showPaymentState('refundHistory','Loading refund records from Shopify…');
+ }else{
+  document.getElementById('loadMorePayments').disabled=true;
+  document.getElementById('loadMorePayments').textContent='Loading…';
+ }
+ try{
+  const token=await user.getIdToken();
+  if(requestId!==paymentRequestId||signedInUser?.uid!==user.uid)return;
+  const cursor=append&&paymentNextCursor?`?after=${encodeURIComponent(paymentNextCursor)}`:'';
+  const response=await fetch(`${apiBase}/api/payments${cursor}`,{
+   headers:{Authorization:`Bearer ${token}`},
+   cache:'no-store'
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||`Payment history could not be loaded (HTTP ${response.status}).`);
+  if(requestId!==paymentRequestId||signedInUser?.uid!==user.uid)return;
+  if(!Array.isArray(result.orders)||!Array.isArray(result.refunds))throw new Error('The secure service returned an invalid payment history response.');
+  paymentOrders=append?paymentOrders.concat(result.orders):result.orders;
+  paymentRefunds=append?paymentRefunds.concat(result.refunds):result.refunds;
+  paymentBillingAddress=paymentBillingAddress||result.latestBillingAddress||null;
+  paymentNextCursor=result.hasNextPage?result.nextCursor:null;
+ }catch(error){
+  if(requestId!==paymentRequestId)return;
+  console.error('Shopify payment history could not be loaded.',error);
+  paymentHistoryError=error.message||'Payment history could not be loaded. Try again later.';
+ }finally{
+  if(requestId===paymentRequestId){
+   renderPaymentHistory();
+   document.getElementById('loadMorePayments').disabled=false;
+   document.getElementById('loadMorePayments').textContent='Load more purchases';
+  }
+ }
+}
+function loadMorePaymentHistory(){
+ if(paymentNextCursor)loadPaymentSettings({append:true});
+}
 function initializeSettings(){
  applyTheme();
  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{
   if(accountPreferences.theme==='system')applyTheme();
  });
  renderNotificationPreferences();
+ updateShopifyAccountLinks();
  document.querySelectorAll('[data-theme-choice]').forEach(button=>button.addEventListener('click',()=>{
   accountPreferences.theme=button.dataset.themeChoice;
   saveAccountPreferences();
@@ -453,8 +651,9 @@ async function initializeGoogleAuth(){
   if(typeof window.firebase.auth!=='function')await loadFirebaseSdk('firebase-auth-compat.js');
   if(typeof window.firebase.auth!=='function')throw new Error('Firebase Authentication SDK did not initialize.');
   firebaseAuth=firebase.auth();
-  firebaseAuth.onAuthStateChanged(user=>{signedInUser=user;renderAuthActions();},error=>{
+  firebaseAuth.onAuthStateChanged(user=>{signedInUser=user;renderAuthActions();loadPaymentSettings();},error=>{
    console.error('Firebase authentication state could not be read.',error);
+   signedInUser=null;loadPaymentSettings();
    showMessage('PrimeFlip could not confirm your sign-in state. Refresh and try again.');
   });
  }catch(error){

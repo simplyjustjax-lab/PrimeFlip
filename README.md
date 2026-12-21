@@ -63,23 +63,36 @@ Apple Pay, Google Pay, and other accelerated methods are shown by Shopify only
 when the store, buyer, device, and region are eligible. No payment credentials
 or card fields belong in PrimeFlip configuration.
 
-## Account settings and feature boundaries
+## Account settings and payment history
 
-The Settings page currently supports a saved light/dark/system appearance
-preference, browser-local notification preferences, and Firebase password-reset
-email for a signed-in email account. Language selection is limited to English,
-and currency selection/conversion is not available: product prices and final
-checkout currency are provided by Shopify. Notification switches are
-preferences only; PrimeFlip does not send push, email, order, or message
-notifications.
+The Settings page retains its local appearance and notification preferences
+and includes six payment sections. Shopify checkout remains the only payment
+processor; PrimeFlip never collects card numbers or CVV. Checkout methods vary
+with the store's enabled providers, region, device, and customer eligibility.
+The Shopify account link is a provider handoff for eligible saved methods and
+customer detail changes; PrimeFlip does not store those credentials.
 
-Payment methods, billing records, transaction/refund history, and seller payout
-details must be managed by Shopify or a dedicated payments service. Account
-data export/deletion, two-factor authentication, session controls, blocking,
-contact-detail changes, and support/report intake are not connected in this
-static storefront. Admin moderation, listing approvals, refunds, commissions,
-announcements, analytics, and role management require server-side authorization
-and audit logging; no administrative actions are exposed by the browser UI.
+Purchase, refund, and billing history is fetched from Shopify by the secure API
+for the signed-in Firebase account's **verified email only**. Configure
+`PRIMEFLIP_LISTING_API_URL` in the Pages deployment and deploy the API service.
+Grant its private Shopify Admin API app the `read_orders` scope (plus
+`read_all_orders` approval to access orders older than 60 days) and Shopify
+protected customer data access required for order and billing-address fields.
+The API returns only paid, partially refunded, or refunded orders, with
+Shopify-provided payment/refund statuses; it stores no copy of this history.
+Without that scope, protected-data approval, verified Firebase email, or a
+deployed API, the Settings page reports an unavailable/error state instead of
+inventing records.
+
+Seller payout onboarding and payout status remain unavailable because PrimeFlip
+does not have an integrated marketplace payout provider. Shopify checkout
+does not split marketplace orders or pay independent sellers. The Settings
+page does not collect bank, tax, or identity data and does not claim that seller
+payouts are supported. Account data export/deletion, two-factor authentication,
+session controls, blocking, contact-detail changes, and support/report intake
+are also not connected in this static storefront. Admin moderation, listing
+approvals, refunds, commissions, announcements, analytics, and role management
+require separate server-side authorization and audit logging.
 
 ## Seller submissions and secure credentials
 
@@ -103,13 +116,17 @@ variables from `.env.example`:
 - `PORT`: supplied by the API host (defaults to `3000`).
 
 Create/install a Shopify custom app with Admin API access for reading and
-writing products, uploading files, reading locations, and setting inventory
-(typically `read_products`, `write_products`, `write_files`, `read_locations`,
-`write_inventory`, `read_publications`, and `write_publications`). Enable at
-least one active Shopify inventory location. In Shopify Admin, update the
-custom app's Admin API scopes under **Settings → Apps and sales channels →
-Develop apps → [your app] → Configuration**; save and reinstall or reauthorize
-the app, then make sure the API host has the currently authorized Admin token.
+writing products, uploading files, reading locations and orders, and setting
+inventory (typically `read_products`, `write_products`, `write_files`,
+`read_locations`, `write_inventory`, `read_publications`, `write_publications`,
+and `read_orders`). Request `read_all_orders` access if the account history
+should include orders older than Shopify's standard 60-day window. Request
+Shopify protected customer data access for the order email and billing-address
+fields used by buyer history. Enable at least one active Shopify inventory
+location. In Shopify Admin, update the custom app's Admin API scopes under
+**Settings → Apps and sales channels → Develop apps → [your app] →
+Configuration**; save and reinstall or reauthorize the app, then make sure the
+API host has the currently authorized Admin token.
 The selected publication must be the channel used by the PrimeFlip Storefront
 API.
 The service verifies Firebase ID-token signatures, validates listing fields and

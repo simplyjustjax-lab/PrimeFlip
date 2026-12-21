@@ -153,7 +153,11 @@ export async function verifyFirebaseIdToken(token, projectId, now = Math.floor(D
   if (!verifier.verify(certificate, Buffer.from(parts[2], "base64url"))) {
     throw new HttpError(401, "Your sign-in could not be verified. Sign in again.");
   }
-  return { uid: claims.sub };
+  return {
+    uid: claims.sub,
+    email: typeof claims.email === "string" ? claims.email.trim().toLowerCase() : "",
+    emailVerified: claims.email_verified === true,
+  };
 }
 
 async function readJson(request) {
@@ -490,6 +494,69 @@ async function getSellerListings(uid) {
     }));
 }
 
+async function getBuyerPayments(email, after) {
+  const escapedEmail = email.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+  const data = await shopifyRequest(
+    `query PrimeFlipBuyerPayments($query: String!, $after: String) {
+      shop { currencyCode }
+      orders(first: 50, after: $after, query: $query, sortKey: CREATED_AT, reverse: true) {
+        edges {
+          cursor
+          node {
+            id name createdAt displayFinancialStatus
+            currentTotalPriceSet { shopMoney { amount currencyCode } }
+            billingAddress { name address1 address2 city provinceCode zip countryCodeV2 }
+            lineItems(first: 20) { nodes { title quantity } }
+            refunds {
+              id createdAt totalRefundedSet { shopMoney { amount currencyCode } }
+              transactions { status kind }
+            }
+          }
+        }
+        pageInfo { hasNextPage endCursor }
+      }
+    }`,
+    { query: `email:"${escapedEmail}"`, after: after || null },
+  );
+  const orders = data.orders.edges.map(({ node }) => ({
+    id: node.id,
+    orderNumber: node.name,
+    date: node.createdAt,
+    status: node.displayFinancialStatus,
+    amount: node.currentTotalPriceSet?.shopMoney?.amount || "0.00",
+    currencyCode: node.currentTotalPriceSet?.shopMoney?.currencyCode || data.shop.currencyCode,
+    billingAddress: node.billingAddress || null,
+    items: node.lineItems?.nodes?.map(({ title, quantity }) => ({ title, quantity })) || [],
+    refunds: (node.refunds || []).map((refund) => {
+      const statuses = (refund.transactions || []).map(({ status }) => status);
+      const status = statuses.length && statuses.every((item) => item === "SUCCESS")
+        ? "completed"
+        : statuses.includes("FAILURE")
+          ? "failed"
+          : statuses.includes("PENDING")
+            ? "pending"
+            : "unknown";
+      return {
+        id: refund.id,
+        date: refund.createdAt,
+        amount: refund.totalRefundedSet?.shopMoney?.amount || "0.00",
+        currencyCode: refund.totalRefundedSet?.shopMoney?.currencyCode || data.shop.currencyCode,
+        status,
+      };
+    }),
+  })).filter((order) => ["PAID", "PARTIALLY_REFUNDED", "REFUNDED"].includes(order.status));
+  const latestBillingAddress = orders.find((order) => order.billingAddress)?.billingAddress || null;
+  const refunds = orders.flatMap(({ orderNumber, refunds: orderRefunds }) =>
+    orderRefunds.map((refund) => ({ ...refund, orderNumber })));
+  return {
+    orders,
+    refunds,
+    latestBillingAddress,
+    hasNextPage: data.orders.pageInfo.hasNextPage,
+    nextCursor: data.orders.pageInfo.endCursor || null,
+  };
+}
+
 function parseAllowedOrigins() {
   return new Set((process.env.ALLOWED_ORIGINS || "")
     .split(",")
@@ -547,8 +614,16 @@ export function createListingServer({ origins = parseAllowedOrigins() } = {}) {
       respond(response, 204, {}, origin);
       return;
     }
-    if (url.pathname !== "/api/listings" || !["GET", "POST"].includes(request.method)) {
+    if (url.pathname !== "/api/listings" && url.pathname !== "/api/payments") {
       respond(response, 404, { error: "Not found." }, origin);
+      return;
+    }
+    if (url.pathname === "/api/payments" && request.method !== "GET") {
+      respond(response, 405, { error: "Payment history is read-only." }, origin);
+      return;
+    }
+    if (url.pathname === "/api/listings" && !["GET", "POST"].includes(request.method)) {
+      respond(response, 405, { error: "Method not allowed." }, origin);
       return;
     }
     try {
@@ -557,6 +632,18 @@ export function createListingServer({ origins = parseAllowedOrigins() } = {}) {
       const match = /^Bearer ([^\s]+)$/.exec(authorization);
       if (!match) throw new HttpError(401, "Sign in to continue.");
       const seller = await verifyFirebaseIdToken(match[1], projectId);
+      if (url.pathname === "/api/payments") {
+        if (!seller.emailVerified || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(seller.email)) {
+          throw new HttpError(403, "Verify your account email before viewing Shopify purchase history.");
+        }
+        const after = url.searchParams.get("after") || "";
+        if (after.length > 512 || (after && !/^[A-Za-z0-9+/_=-]+$/.test(after))) {
+          throw new HttpError(400, "The payment history cursor is invalid.");
+        }
+        const payments = await getBuyerPayments(seller.email, after);
+        respond(response, 200, payments, origin);
+        return;
+      }
       if (request.method === "GET") {
         const listings = await getSellerListings(seller.uid);
         respond(response, 200, { listings }, origin);
