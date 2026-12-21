@@ -77,10 +77,11 @@ push, email, order, or message notifications.
 Payment methods, billing records, transaction/refund history, and seller payout
 details must be managed by Shopify or a dedicated payments service. Account
 data export/deletion, two-factor authentication, session controls, blocking,
-contact-detail changes, and support/report intake are not connected in this
-static storefront. Admin moderation, listing approvals, refunds, commissions,
-announcements, analytics, and role management require server-side authorization
-and audit logging; no administrative actions are exposed by the browser UI.
+phone-number/profile-picture changes, and support/report intake are not
+connected in this static storefront. Admin moderation, listing approvals,
+refunds, commissions, announcements, analytics, and role management require
+server-side authorization and audit logging; no administrative actions are
+exposed by the browser UI.
 
 ## Seller submissions and secure credentials
 
