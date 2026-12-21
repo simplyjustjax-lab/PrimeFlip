@@ -63,6 +63,24 @@ Apple Pay, Google Pay, and other accelerated methods are shown by Shopify only
 when the store, buyer, device, and region are eligible. No payment credentials
 or card fields belong in PrimeFlip configuration.
 
+## Account settings and feature boundaries
+
+The Settings page currently supports a saved light/dark/system appearance
+preference, browser-local notification preferences, and Firebase password-reset
+email for a signed-in email account. Language selection is limited to English,
+and currency selection/conversion is not available: product prices and final
+checkout currency are provided by Shopify. Notification switches are
+preferences only; PrimeFlip does not send push, email, order, or message
+notifications.
+
+Payment methods, billing records, transaction/refund history, and seller payout
+details must be managed by Shopify or a dedicated payments service. Account
+data export/deletion, two-factor authentication, session controls, blocking,
+contact-detail changes, and support/report intake are not connected in this
+static storefront. Admin moderation, listing approvals, refunds, commissions,
+announcements, analytics, and role management require server-side authorization
+and audit logging; no administrative actions are exposed by the browser UI.
+
 ## Seller submissions and secure credentials
 
 GitHub Pages cannot accept uploads or safely call Shopify's Admin API. Seller
