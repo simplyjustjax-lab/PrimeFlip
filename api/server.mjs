@@ -35,9 +35,10 @@ let signingKeys = null;
 let signingKeysExpiresAt = 0;
 
 export class HttpError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code = "") {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -170,20 +171,65 @@ async function readJson(request) {
   }
 }
 
-async function shopifyRequest(query, variables) {
-  const { storeDomain, adminToken } = config();
-  const response = await fetch(`https://${storeDomain}/admin/api/${SHOPIFY_VERSION}/graphql.json`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Shopify-Access-Token": adminToken,
-    },
-    body: JSON.stringify({ query, variables }),
+function shopifyOperationName(query) {
+  return query.match(/\b(?:query|mutation)\s+([A-Za-z_][A-Za-z0-9_]*)/)?.[1] || "ShopifyAdminAPI";
+}
+
+function normalizedShopifyErrors(errors) {
+  return errors.map((error) => {
+    const candidateCode = error?.extensions?.code || error?.code;
+    const code = typeof candidateCode === "string" && /^[A-Z0-9_]+$/.test(candidateCode)
+      ? candidateCode
+      : "SHOPIFY_ERROR";
+    return {
+      code,
+      message: typeof error?.message === "string" ? error.message : "Shopify returned an error without a message.",
+    };
   });
+}
+
+function throwShopifyUserErrors(operation, errors) {
+  if (!Array.isArray(errors) || !errors.length) return;
+  const details = normalizedShopifyErrors(errors);
+  console.error("Shopify Admin API mutation was rejected.", { operation, errors: details });
+  const first = details[0];
+  throw new HttpError(502, `Shopify ${operation} rejected the request (${first.code}): ${first.message}`, first.code);
+}
+
+export async function shopifyRequest(query, variables) {
+  const { storeDomain, adminToken } = config();
+  const operation = shopifyOperationName(query);
+  let response;
+  try {
+    response = await fetch(`https://${storeDomain}/admin/api/${SHOPIFY_VERSION}/graphql.json`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Shopify-Access-Token": adminToken,
+      },
+      body: JSON.stringify({ query, variables }),
+    });
+  } catch (error) {
+    const code = error?.cause?.code || "NETWORK_ERROR";
+    const message = error instanceof Error ? error.message : "Shopify request failed.";
+    console.error("Shopify Admin API transport failed.", { operation, code, message });
+    throw new HttpError(502, `Shopify ${operation} failed (${code}): ${message}`, code);
+  }
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.errors?.length || !payload?.data) {
-    console.error("Shopify Admin API request failed.", { status: response.status, errors: payload?.errors });
-    throw new HttpError(502, "Shopify could not complete the request. Check the store app permissions and try again.");
+    const errors = normalizedShopifyErrors(Array.isArray(payload?.errors) ? payload.errors : []);
+    const first = errors[0];
+    const code = first?.code || (response.ok ? "INVALID_RESPONSE" : `HTTP_${response.status}`);
+    const message = first?.message || (response.ok
+      ? "Shopify returned no GraphQL data."
+      : `Shopify returned HTTP ${response.status}.`);
+    console.error("Shopify Admin API request failed.", {
+      operation,
+      status: response.status,
+      requestId: response.headers.get("x-request-id") || "",
+      errors,
+    });
+    throw new HttpError(502, `Shopify ${operation} failed (${code}): ${message}`, code);
   }
   return payload.data;
 }
@@ -207,17 +253,36 @@ async function uploadProductImage(image, title) {
     },
   );
   const result = data.stagedUploadsCreate;
-  if (result.userErrors?.length || !result.stagedTargets?.[0]) {
-    throw new HttpError(502, "Shopify could not prepare the product photo upload.");
+  throwShopifyUserErrors("PrimeFlipStageImage", result.userErrors);
+  if (!result.stagedTargets?.[0]) {
+    console.error("Shopify staged image upload returned no target.", { operation: "PrimeFlipStageImage" });
+    throw new HttpError(502, "Shopify did not return a product photo upload target.", "SHOPIFY_STAGED_UPLOAD_NO_TARGET");
   }
   const target = result.stagedTargets[0];
   const uploadUrl = new URL(target.url);
-  if (uploadUrl.protocol !== "https:") throw new HttpError(502, "Shopify returned an invalid image upload target.");
+  if (uploadUrl.protocol !== "https:" || !Array.isArray(target.parameters) || !target.resourceUrl) {
+    throw new HttpError(502, "Shopify returned an invalid image upload target.", "SHOPIFY_STAGED_UPLOAD_INVALID_TARGET");
+  }
   const form = new FormData();
   for (const parameter of target.parameters) form.append(parameter.name, parameter.value);
   form.append("file", new Blob([image.bytes], { type: image.mimeType }), image.filename);
-  const uploaded = await fetch(uploadUrl, { method: "POST", body: form });
-  if (!uploaded.ok) throw new HttpError(502, "Shopify could not store the product photo.");
+  let uploaded;
+  try {
+    uploaded = await fetch(uploadUrl, { method: "POST", body: form });
+  } catch (error) {
+    const code = error?.cause?.code || "NETWORK_ERROR";
+    console.error("Shopify staged image upload transport failed.", { operation: "PrimeFlipStageImageUpload", code });
+    throw new HttpError(502, `Shopify image upload failed (${code}).`, code);
+  }
+  if (!uploaded.ok) {
+    const code = `IMAGE_UPLOAD_HTTP_${uploaded.status}`;
+    console.error("Shopify staged image upload failed.", {
+      operation: "PrimeFlipStageImageUpload",
+      status: uploaded.status,
+      requestId: uploaded.headers.get("x-request-id") || "",
+    });
+    throw new HttpError(502, `Shopify image upload failed (${code}).`, code);
+  }
   return { originalSource: target.resourceUrl, mediaContentType: "IMAGE", alt: title };
 }
 
@@ -307,8 +372,14 @@ async function createShopifyListing(listing, seller) {
     },
   );
   const result = productData.productCreate;
-  if (result.userErrors?.length || !result.product?.id || !result.product.variants?.nodes?.[0]) {
-    throw new HttpError(502, "Shopify did not confirm that the listing was saved.");
+  throwShopifyUserErrors("PrimeFlipCreateProduct", result.userErrors);
+  if (!result.product?.id || !result.product.variants?.nodes?.[0]) {
+    console.error("Shopify productCreate returned no product or default variant.", {
+      operation: "PrimeFlipCreateProduct",
+      productReturned: Boolean(result.product?.id),
+      variantReturned: Boolean(result.product?.variants?.nodes?.[0]),
+    });
+    throw new HttpError(502, "Shopify did not confirm that the product was created.", "SHOPIFY_PRODUCT_CREATE_UNCONFIRMED");
   }
   const product = result.product;
   try {
@@ -331,9 +402,8 @@ async function createShopifyListing(listing, seller) {
     );
     const variantResult = variantData.productVariantsBulkUpdate;
     const inventoryItemId = variantResult.productVariants?.[0]?.inventoryItem?.id;
-    if (variantResult.userErrors?.length || !inventoryItemId) {
-      throw new Error("Shopify could not set the listing price and inventory.");
-    }
+    throwShopifyUserErrors("PrimeFlipSetVariant", variantResult.userErrors);
+    if (!inventoryItemId) throw new HttpError(502, "Shopify did not return the listing inventory item.", "SHOPIFY_INVENTORY_ITEM_MISSING");
     const inventoryData = await shopifyRequest(
       `mutation PrimeFlipSetInventory($input: InventorySetQuantitiesInput!) {
         inventorySetQuantities(input: $input) {
@@ -348,9 +418,7 @@ async function createShopifyListing(listing, seller) {
         },
       },
     );
-    if (inventoryData.inventorySetQuantities.userErrors?.length) {
-      throw new Error("Shopify could not set the listing quantity.");
-    }
+    throwShopifyUserErrors("PrimeFlipSetInventory", inventoryData.inventorySetQuantities.userErrors);
     const activationData = await shopifyRequest(
       `mutation PrimeFlipActivateListing($product: ProductUpdateInput!) {
         productUpdate(product: $product) {
@@ -360,8 +428,9 @@ async function createShopifyListing(listing, seller) {
       }`,
       { product: { id: product.id, status: "ACTIVE" } },
     );
-    if (activationData.productUpdate.userErrors?.length || activationData.productUpdate.product?.status !== "ACTIVE") {
-      throw new Error("Shopify could not activate the listing.");
+    throwShopifyUserErrors("PrimeFlipActivateListing", activationData.productUpdate.userErrors);
+    if (activationData.productUpdate.product?.status !== "ACTIVE") {
+      throw new HttpError(502, "Shopify did not confirm that the product was active.", "SHOPIFY_PRODUCT_NOT_ACTIVE");
     }
     const publicationData = await shopifyRequest(
       `mutation PrimeFlipPublishListing($id: ID!, $input: [PublicationInput!]!) {
@@ -373,17 +442,21 @@ async function createShopifyListing(listing, seller) {
       { id: product.id, input: [{ publicationId: publication.id }] },
     );
     const publicationResult = publicationData.publishablePublish;
-    if (publicationResult.userErrors?.length || !publicationResult.publishable) {
-      throw new Error("Shopify could not publish the listing to the storefront.");
+    throwShopifyUserErrors("PrimeFlipPublishListing", publicationResult.userErrors);
+    if (!publicationResult.publishable) {
+      throw new HttpError(502, "Shopify did not confirm storefront publication.", "SHOPIFY_PUBLICATION_UNCONFIRMED");
     }
   } catch (error) {
     const rolledBack = await rollbackProduct(product.id);
-    console.error("Shopify listing setup or publication failed.", { productId: product.id, error });
+    const code = error instanceof HttpError ? error.code : "SHOPIFY_LISTING_SETUP_FAILED";
+    const message = error instanceof Error ? error.message : "Shopify listing setup failed.";
+    console.error("Shopify listing setup or publication failed.", { productId: product.id, code, message });
     throw new HttpError(
       502,
       rolledBack
-        ? "Shopify could not finish and publish the listing. No listing was saved."
-        : "Shopify could not finish this listing, and its incomplete product could not be removed. Review Shopify Admin before retrying.",
+        ? `${message} The incomplete product was removed; no listing was saved.`
+        : `${message} Shopify could not remove the incomplete product. Review Shopify Admin before retrying.`,
+      code,
     );
   }
   return { id: product.id, title: product.title, status: "ACTIVE" };
@@ -500,6 +573,7 @@ export function createListingServer({ origins = parseAllowedOrigins() } = {}) {
       if (!(error instanceof HttpError)) console.error("Seller listing request failed.", error);
       respond(response, status, {
         error: error instanceof HttpError ? error.message : "The listing could not be saved. Try again later.",
+        ...(error instanceof HttpError && error.code ? { code: error.code } : {}),
       }, origin);
     }
   });

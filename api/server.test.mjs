@@ -5,6 +5,7 @@ import {
   createListingServer,
   HttpError,
   selectStorefrontPublication,
+  shopifyRequest,
   validateListingInput,
   verifyFirebaseIdToken,
 } from "./server.mjs";
@@ -106,6 +107,57 @@ test("verifies the Firebase ID token signature, issuer, and project", async () =
   }
 });
 
+test("preserves Shopify GraphQL error code and message without logging credentials", async () => {
+  const previousEnvironment = {
+    FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,
+    SHOPIFY_STORE_DOMAIN: process.env.SHOPIFY_STORE_DOMAIN,
+    SHOPIFY_ADMIN_ACCESS_TOKEN: process.env.SHOPIFY_ADMIN_ACCESS_TOKEN,
+  };
+  process.env.FIREBASE_PROJECT_ID = "primeflip-error-test";
+  process.env.SHOPIFY_STORE_DOMAIN = "primeflip-15.myshopify.com";
+  process.env.SHOPIFY_ADMIN_ACCESS_TOKEN = "private-test-token";
+  const originalFetch = globalThis.fetch;
+  const originalConsoleError = console.error;
+  const logEntries = [];
+  let requestUrl = "";
+  let requestOptions;
+  globalThis.fetch = async (url, options) => {
+    requestUrl = String(url);
+    requestOptions = options;
+    return new Response(JSON.stringify({
+      errors: [{
+        message: "Access denied for stagedUploadsCreate. Required access: write_files.",
+        extensions: { code: "ACCESS_DENIED" },
+      }],
+    }), {
+      status: 200,
+      headers: { "x-request-id": "shopify-request-123" },
+    });
+  };
+  console.error = (...values) => logEntries.push(values);
+  try {
+    await assert.rejects(
+      shopifyRequest("mutation PrimeFlipStageImage { stagedUploadsCreate(input: []) { userErrors { message } } }", {}),
+      (error) => error instanceof HttpError &&
+        error.status === 502 &&
+        error.code === "ACCESS_DENIED" &&
+        error.message.includes("Access denied for stagedUploadsCreate. Required access: write_files."),
+    );
+    assert.equal(requestUrl, "https://primeflip-15.myshopify.com/admin/api/2026-10/graphql.json");
+    assert.equal(requestOptions.headers["X-Shopify-Access-Token"], "private-test-token");
+    assert.match(JSON.stringify(logEntries), /shopify-request-123/);
+    assert.match(JSON.stringify(logEntries), /ACCESS_DENIED/);
+    assert.doesNotMatch(JSON.stringify(logEntries), /private-test-token/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalConsoleError;
+    for (const [key, value] of Object.entries(previousEnvironment)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
 test("publishes a validated seller listing to the storefront before confirming success", async () => {
   const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const projectId = "primeflip-publishing-project";
@@ -134,6 +186,8 @@ test("publishes a validated seller listing to the storefront before confirming s
   const token = `${signingInput}.${signer.sign(privateKey).toString("base64url")}`;
   const originalFetch = globalThis.fetch;
   const operations = [];
+  let uploadedImage;
+  let rejectProductCreation = false;
   globalThis.fetch = async (url, options = {}) => {
     const requestUrl = String(url);
     if (requestUrl.startsWith("http://127.0.0.1:")) return originalFetch(url, options);
@@ -153,11 +207,21 @@ test("publishes a validated seller listing to the storefront before confirming s
       operations.push(query.match(/PrimeFlip\w+/)?.[0]);
       if (query.includes("PrimeFlipStageImage")) {
         return new Response(JSON.stringify({ data: { stagedUploadsCreate: {
-          stagedTargets: [{ url: "https://uploads.example.test/stage", resourceUrl: "https://cdn.shopify.com/test.jpg", parameters: [] }],
+          stagedTargets: [{
+            url: "https://uploads.example.test/stage",
+            resourceUrl: "https://cdn.shopify.com/test.jpg",
+            parameters: [{ name: "key", value: "staged-key" }],
+          }],
           userErrors: [],
         } } }));
       }
       if (query.includes("PrimeFlipCreateProduct")) {
+        if (rejectProductCreation) {
+          return new Response(JSON.stringify({ data: { productCreate: {
+            product: null,
+            userErrors: [{ code: "PRODUCT_INPUT_INVALID", field: ["title"], message: "Shopify rejected this product title." }],
+          } } }));
+        }
         return new Response(JSON.stringify({ data: { productCreate: {
           product: { id: "gid://shopify/Product/1", title: "Used hiking boots", status: "DRAFT", variants: { nodes: [{ id: "gid://shopify/ProductVariant/1", inventoryItem: { id: "gid://shopify/InventoryItem/1" } }] } },
           userErrors: [],
@@ -186,7 +250,17 @@ test("publishes a validated seller listing to the storefront before confirming s
       }
       throw new Error("Unexpected Shopify Admin API operation.");
     }
-    if (requestUrl.startsWith("https://uploads.example.test/")) return new Response("", { status: 200 });
+    if (requestUrl.startsWith("https://uploads.example.test/")) {
+      assert.equal(options.method, "POST");
+      const file = options.body.get("file");
+      uploadedImage = {
+        key: options.body.get("key"),
+        type: file.type,
+        name: file.name,
+        bytes: Buffer.from(await file.arrayBuffer()),
+      };
+      return new Response("", { status: 200 });
+    }
     throw new Error(`Unexpected mocked request: ${requestUrl}`);
   };
 
@@ -199,6 +273,24 @@ test("publishes a validated seller listing to the storefront before confirming s
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
     const address = server.address();
+    rejectProductCreation = true;
+    const failedResponse = await fetch(`http://127.0.0.1:${address.port}/api/listings`, {
+      method: "POST",
+      headers: {
+        Origin: "https://primeflip.example",
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(listing()),
+    });
+    const failure = await failedResponse.json();
+    assert.equal(failedResponse.status, 502);
+    assert.equal(failure.code, "PRODUCT_INPUT_INVALID");
+    assert.match(failure.error, /PrimeFlipCreateProduct rejected the request/);
+    assert.match(failure.error, /Shopify rejected this product title/);
+
+    rejectProductCreation = false;
+    operations.length = 0;
     const response = await fetch(`http://127.0.0.1:${address.port}/api/listings`, {
       method: "POST",
       headers: {
@@ -211,6 +303,10 @@ test("publishes a validated seller listing to the storefront before confirming s
     assert.equal(response.status, 201);
     const payload = await response.json();
     assert.equal(payload.listing.status, "ACTIVE");
+    assert.equal(uploadedImage.key, "staged-key");
+    assert.equal(uploadedImage.type, "image/jpeg");
+    assert.match(uploadedImage.name, /^primeflip-\d+\.jpg$/);
+    assert.deepEqual(uploadedImage.bytes, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
     assert.deepEqual(operations, [
       "PrimeFlipStageImage",
       "PrimeFlipCreateProduct",

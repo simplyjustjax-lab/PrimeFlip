@@ -375,7 +375,11 @@
       },
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || `Seller service returned HTTP ${response.status}.`);
+    if (!response.ok) {
+      const message = payload.error || `Seller service returned HTTP ${response.status}.`;
+      const code = payload.code && !message.includes(payload.code) ? ` [${payload.code}]` : "";
+      throw new Error(`${message}${code}`);
+    }
     return payload;
   }
 
