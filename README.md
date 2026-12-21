@@ -65,13 +65,14 @@ or card fields belong in PrimeFlip configuration.
 
 ## Account settings and feature boundaries
 
-The Settings page currently supports a saved light/dark/system appearance
-preference, browser-local notification preferences, and Firebase password-reset
-email for a signed-in email account. Language selection is limited to English,
-and currency selection/conversion is not available: product prices and final
-checkout currency are provided by Shopify. Notification switches are
-preferences only; PrimeFlip does not send push, email, order, or message
-notifications.
+The Settings page supports a saved light/dark/system appearance preference,
+browser-local notification preferences, Firebase password-reset and email
+verification, and signed-in Firebase account display-name, email, and password
+updates. Firebase may require a recent sign-in for sensitive account changes.
+Language selection is limited to English, and currency selection/conversion is
+not available: product prices and final checkout currency are provided by
+Shopify. Notification switches are preferences only; PrimeFlip does not send
+push, email, order, or message notifications.
 
 Payment methods, billing records, transaction/refund history, and seller payout
 details must be managed by Shopify or a dedicated payments service. Account
