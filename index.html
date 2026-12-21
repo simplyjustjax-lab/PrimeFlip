@@ -123,6 +123,38 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
 .private-listing-actions .remove-listing-btn{color:#a32642;border-color:#f0d6dd}
 @media(max-width:600px){.my-listings-page{padding-top:10px}.private-listings-head{padding:14px;align-items:flex-start}.private-listings-head h1{font-size:23px}.private-listing-row{gap:9px;padding:9px}.private-listing-thumb{width:54px;height:54px;flex-basis:54px}.private-listing-actions{flex-direction:column}.private-listing-actions button{padding:6px 8px}}
 
+/* Account preferences */
+.settings-page{display:none;max-width:1000px;margin:0 auto;animation:pageIn .35s ease both}
+.settings-intro{margin:0 0 22px;color:var(--muted);line-height:1.55}
+.settings-section{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:20px;margin:14px 0}
+.settings-section h2{font-size:17px;margin:0 0 5px}
+.settings-section>p{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 15px}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:13px 0;border-top:1px solid #eee9f2}
+.settings-row:first-of-type{border-top:0}
+.settings-row strong,.settings-row small{display:block}
+.settings-row strong{font-size:13px}
+.settings-row small{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.4}
+.settings-row select{min-width:160px;padding:9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.theme-options{display:flex;gap:8px;flex-wrap:wrap}
+.theme-options button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:9px 12px;font-size:12px;font-weight:750}
+.theme-options button[aria-pressed="true"]{background:var(--lav);box-shadow:inset 0 0 0 1px var(--ink)}
+.settings-switch{width:42px;height:24px;flex:none;appearance:none;border:0;border-radius:20px;background:#ccc;position:relative;cursor:pointer}
+.settings-switch:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .18s}
+.settings-switch:checked{background:var(--purple)}
+.settings-switch:checked:before{transform:translateX(18px)}
+.settings-notice{border-radius:10px;background:#f5efff;padding:12px;color:#625576;font-size:12px;line-height:1.5}
+.settings-actions{display:flex;gap:9px;flex-wrap:wrap}
+.settings-actions button{border:1px solid var(--line);border-radius:9px;background:#fff;padding:9px 12px;font-size:12px;font-weight:750}
+.settings-row button{border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 11px;font-size:11px;font-weight:750;color:var(--ink)}
+body[data-theme="dark"]{--ink:#f3eef8;--muted:#bcb2c8;--line:#70667c;--paper:#211d27;--bg:#15121a;--lav:#392d49;--lav2:#58466f;color-scheme:dark}
+body[data-theme="dark"] .sidebar,body[data-theme="dark"] .topbar,body[data-theme="dark"] .product,body[data-theme="dark"] .settings-section,body[data-theme="dark"] .seller-card,body[data-theme="dark"] .seller-row,body[data-theme="dark"] .cart-summary,body[data-theme="dark"] .cart-line,body[data-theme="dark"] .modal,body[data-theme="dark"] .settings-row button,body[data-theme="dark"] .settings-actions button,body[data-theme="dark"] .theme-options button{background:#211d27;color:var(--ink)}
+body[data-theme="dark"] .modal-actions{background:#211d27;border-color:#39323f}
+body[data-theme="dark"] .settings-row{border-color:#39323f}
+body[data-theme="dark"] input,body[data-theme="dark"] select,body[data-theme="dark"] textarea{background:#292430;color:var(--ink);border-color:#70667c}
+body[data-theme="dark"] .search,body[data-theme="dark"] .category,body[data-theme="dark"] .add,body[data-theme="dark"] .heart,body[data-theme="dark"] .secondary,body[data-theme="dark"] .profile-actions button{background:#292430;color:var(--ink)!important}
+body[data-theme="dark"] .home-welcome,body[data-theme="dark"] .shop-banner,body[data-theme="dark"] .collection-hero,body[data-theme="dark"] .profile-hero,body[data-theme="dark"] .cart-heading,body[data-theme="dark"] .seller-directory-head{background:linear-gradient(120deg,#30253e,#211d27)}
+body[data-theme="dark"] .home-welcome p,body[data-theme="dark"] .shop-banner p{color:#d2c8dd}
+@media(prefers-color-scheme:dark){body[data-theme="system"]{--ink:#f3eef8;--muted:#bcb2c8;--line:#70667c;--paper:#211d27;--bg:#15121a;--lav:#392d49;--lav2:#58466f;color-scheme:dark}body[data-theme="system"] .sidebar,body[data-theme="system"] .topbar,body[data-theme="system"] .product,body[data-theme="system"] .settings-section,body[data-theme="system"] .seller-card,body[data-theme="system"] .seller-row,body[data-theme="system"] .cart-summary,body[data-theme="system"] .cart-line,body[data-theme="system"] .modal,body[data-theme="system"] .settings-row button,body[data-theme="system"] .settings-actions button,body[data-theme="system"] .theme-options button{background:#211d27;color:var(--ink)}body[data-theme="system"] .modal-actions{background:#211d27;border-color:#39323f}body[data-theme="system"] .settings-row{border-color:#39323f}body[data-theme="system"] input,body[data-theme="system"] select,body[data-theme="system"] textarea{background:#292430;color:var(--ink);border-color:#70667c}body[data-theme="system"] .search,body[data-theme="system"] .category,body[data-theme="system"] .add,body[data-theme="system"] .heart,body[data-theme="system"] .secondary,body[data-theme="system"] .profile-actions button{background:#292430;color:var(--ink)!important}body[data-theme="system"] .home-welcome,body[data-theme="system"] .shop-banner,body[data-theme="system"] .collection-hero,body[data-theme="system"] .profile-hero,body[data-theme="system"] .cart-heading,body[data-theme="system"] .seller-directory-head{background:linear-gradient(120deg,#30253e,#211d27)}body[data-theme="system"] .home-welcome p,body[data-theme="system"] .shop-banner p{color:#d2c8dd}}
 
 /* Auth screen: keep every provider and email action button white */
 .auth-buttons button,
@@ -175,6 +207,7 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
     </div>
     <a class="nav" data-view="sellers"><span class="ico">♙</span>Sellers</a>
     <a class="nav" data-view="profile"><span class="ico">◎</span>Profile</a>
+    <a class="nav" data-view="settings"><span class="ico">⚙</span>Settings</a>
     <a class="nav" data-view="myListings"><span class="ico">✎</span>My listings</a>
     <a class="nav" data-view="sell"><span class="ico">＋</span>Sell</a>
     <a class="nav" data-view="saved"><span class="ico">♡</span>Saved</a>
@@ -246,6 +279,43 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
     <div class="profile-products" id="profileProducts"><div class="profile-empty">Your listed products will appear here.</div></div>
     <div class="notice">Seller listings are published to the PrimeFlip storefront automatically after Shopify confirms the listing details.</div>
   </section>
+  <section class="settings-page" id="settingsPage">
+    <div class="seller-directory-head"><div class="eyebrow">YOUR ACCOUNT</div><h1>Settings</h1><p>Manage your appearance and on-device preferences. Payment and marketplace account services remain securely handled by their providers.</p></div>
+    <section class="settings-section">
+      <h2>Appearance</h2><p>Choose how PrimeFlip looks on this device.</p>
+      <div class="theme-options" role="group" aria-label="Color theme">
+        <button type="button" data-theme-choice="light" aria-pressed="false">Light mode</button>
+        <button type="button" data-theme-choice="dark" aria-pressed="false">Dark mode</button>
+        <button type="button" data-theme-choice="system" aria-pressed="false">System default</button>
+      </div>
+    </section>
+    <section class="settings-section">
+      <h2>Regional preferences</h2><p>Shopify provides the authoritative product currency and checkout totals.</p>
+      <div class="settings-row"><div><strong>Website language</strong><small>English is currently the available website language.</small></div><select aria-label="Website language" disabled><option>English</option></select></div>
+      <div class="settings-row"><div><strong>Currency</strong><small>Prices use the Shopify store currency. Currency conversion and localized checkout are not configured.</small></div><span class="text-btn">Store currency</span></div>
+    </section>
+    <section class="settings-section">
+      <h2>Notifications</h2><p>These choices are saved on this browser only. Email, push, order, and message notifications are not connected yet.</p>
+      <div id="notificationPreferences"></div>
+    </section>
+    <section class="settings-section">
+      <h2>Account &amp; security</h2><p id="settingsAccountStatus">Sign in to manage your account security.</p>
+      <div class="settings-actions"><button type="button" onclick="openAuth()">Sign in / create account</button><button type="button" onclick="sendPasswordReset()">Send password reset link</button><button type="button" onclick="showAccountDataNotice()">Data &amp; privacy options</button><button type="button" onclick="showSupportNotice()">Contact support</button></div>
+    </section>
+    <section class="settings-section">
+      <h2>Payments &amp; seller payouts</h2><p>Payments are processed by Shopify checkout. PrimeFlip does not maintain payment methods, billing records, transaction/refund history, or payout accounts in this site.</p>
+      <div class="settings-notice">Manage buyer payment methods, billing information, orders, refunds, and seller payouts through the Shopify account or checkout associated with your purchase. No payout status is shown here unless a secure seller payments service is connected.</div>
+    </section>
+    <section class="settings-section">
+      <h2>Help &amp; safety</h2><p>Support and reporting submissions need a connected support channel; this static site currently has no support inbox configured.</p>
+      <div class="settings-actions"><button type="button" onclick="showSupportNotice()">Help center</button><button type="button" onclick="showSupportNotice()">Report a problem</button><button type="button" onclick="showSupportNotice()">Report a seller or product</button></div>
+      <div class="settings-notice" style="margin-top:12px">Frequently asked questions, terms of service, and privacy policy pages have not been published yet.</div>
+    </section>
+    <section class="settings-section">
+      <h2>Admin tools</h2><p>Administrative actions require trusted server-side roles and audit logging. They are intentionally unavailable in this client-only storefront.</p>
+      <div class="settings-notice">Not connected: manage users; ban or suspend accounts; approve sellers; approve or remove listings; manage reported products or users; view transactions; manage refunds or commissions; publish website announcements; view analytics; manage roles and permissions. These controls must be implemented in a protected admin service before they can be used.</div>
+    </section>
+  </section>
 </div>
 </main>
 </div>
@@ -256,7 +326,72 @@ main{min-width:0;padding-left:24px}.topbar{height:78px;background:#fff;border-bo
 
 let items=[],cart=[],saved=[],category="All",typeCategory="All",view="home",selectedSeller="",ownerSeller="",publicProfileSeller="",sellerProfiles={};
 let firebaseAuth=null,signedInUser=null,firebaseAuthSetupError='',pendingPhoneConfirmation=null,phoneRecaptchaVerifier=null;
+const SETTINGS_KEY='primeflip_account_preferences';
+const notificationTypes=[
+ ['newOrders','New order notifications'],
+ ['orderShipped','Order shipped notifications'],
+ ['orderDelivered','Order delivered notifications'],
+ ['newMessages','New messages'],
+ ['priceDrops','Price drop notifications'],
+ ['promotionalEmails','Promotional emails'],
+ ['securityAlerts','Security alerts']
+];
+let accountPreferences=loadAccountPreferences();
 const money=n=>"$"+n.toFixed(2);
+function loadAccountPreferences(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');
+  return {
+   theme:['light','dark','system'].includes(saved.theme)?saved.theme:'system',
+   notifications:Object.fromEntries(notificationTypes.map(([key])=>[key,Boolean(saved.notifications?.[key])]))
+  };
+ }catch(error){
+  console.error('Account preferences could not be read.',error);
+  return {theme:'system',notifications:Object.fromEntries(notificationTypes.map(([key])=>[key,false]))};
+ }
+}
+function saveAccountPreferences(){
+ try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(accountPreferences));}
+ catch(error){console.error('Account preferences could not be saved.',error);showMessage('Your preference could not be saved in this browser. Check available storage and try again.');}
+}
+function applyTheme(){
+ document.body.dataset.theme=accountPreferences.theme;
+ document.querySelectorAll('[data-theme-choice]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeChoice===accountPreferences.theme)));
+}
+function renderNotificationPreferences(){
+ const host=document.getElementById('notificationPreferences');
+ if(!host)return;
+ host.innerHTML=notificationTypes.map(([key,label])=>`<label class="settings-row"><span><strong>${label}</strong><small>Preference only; delivery is not currently connected.</small></span><input class="settings-switch" type="checkbox" data-notification="${key}" aria-label="${label}" ${accountPreferences.notifications[key]?'checked':''}></label>`).join('');
+ host.querySelectorAll('[data-notification]').forEach(input=>input.addEventListener('change',()=>{
+  accountPreferences.notifications[input.dataset.notification]=input.checked;
+  saveAccountPreferences();
+ }));
+}
+function initializeSettings(){
+ applyTheme();
+ renderNotificationPreferences();
+ document.querySelectorAll('[data-theme-choice]').forEach(button=>button.addEventListener('click',()=>{
+  accountPreferences.theme=button.dataset.themeChoice;
+  saveAccountPreferences();
+  applyTheme();
+ }));
+}
+function showAccountDataNotice(){
+ showMessage('Account export, deletion, two-factor authentication, active-session management, blocked users, and contact-detail changes are not connected in PrimeFlip yet. Firebase controls authentication; do not treat this browser-only page as account data management.');
+}
+function showSupportNotice(){
+ showMessage('PrimeFlip support and report intake are not connected yet. No report was sent. Contact the site owner through the support channel listed on the official website.');
+}
+async function sendPasswordReset(){
+ if(!firebaseAuth||!signedInUser?.email){showMessage('Sign in with an email account before requesting a password reset.');return;}
+ try{
+  await firebaseAuth.sendPasswordResetEmail(signedInUser.email);
+  showMessage(`A password reset link was sent to ${signedInUser.email}.`);
+ }catch(error){
+  console.error('Password reset email could not be sent.',error);
+  showMessage(`Password reset could not be sent (${error.code||'Firebase error'}). Check Firebase Authentication settings and try again.`);
+ }
+}
 function loadFirebaseSdk(file){
  return new Promise((resolve,reject)=>{
   const script=document.createElement('script');
@@ -288,6 +423,8 @@ async function initializeGoogleAuth(){
 function renderAuthActions(){
  const host=document.getElementById('authActions');
  if(!host)return;
+ const accountStatus=document.getElementById('settingsAccountStatus');
+ if(accountStatus)accountStatus.textContent=signedInUser?`Signed in as ${signedInUser.email||signedInUser.displayName||'your account'}. Password reset, two-factor authentication, and active-session controls are not configured here.`:'Sign in to manage your account security.';
  host.replaceChildren();
  if(signedInUser){
   const label=document.createElement('span');
@@ -465,7 +602,7 @@ function signOutUser(){
  });
 }
 function render(){
- const isHome=view==='home',isProfile=view==='profile',isCart=view==='cart',isSaved=view==='saved',isMyListings=view==='myListings',isSellers=view==='sellers',isShop=view==='shop'||view==='sellerProducts';document.getElementById('homePage').style.display=isHome?'block':'none';document.getElementById('shopPage').style.display=isShop?'block':'none';document.getElementById('sellersPage').style.display=isSellers?'block':'none';document.getElementById('savedPage').style.display=isSaved?'block':'none';document.getElementById('myListingsPage').style.display=isMyListings?'block':'none';document.getElementById('profilePage').style.display=isProfile?'block':'none';document.getElementById('cartPage').style.display=isCart?'block':'none';
+ const isHome=view==='home',isProfile=view==='profile',isCart=view==='cart',isSaved=view==='saved',isMyListings=view==='myListings',isSellers=view==='sellers',isSettings=view==='settings',isShop=view==='shop'||view==='sellerProducts';document.getElementById('homePage').style.display=isHome?'block':'none';document.getElementById('shopPage').style.display=isShop?'block':'none';document.getElementById('sellersPage').style.display=isSellers?'block':'none';document.getElementById('savedPage').style.display=isSaved?'block':'none';document.getElementById('myListingsPage').style.display=isMyListings?'block':'none';document.getElementById('profilePage').style.display=isProfile?'block':'none';document.getElementById('cartPage').style.display=isCart?'block':'none';document.getElementById('settingsPage').style.display=isSettings?'block':'none';
  let q=document.getElementById('searchInput').value.trim().toLowerCase();
  document.getElementById('clearSearch').style.display=q?'block':'none';
  const sellerText=x=>{const p=sellerProfiles[x.seller]||{};return [x.seller,p.displayName,p.shopName,p.bio].join(' ')};
@@ -567,6 +704,7 @@ function openAuth(){
 }
 function closeModal(){document.getElementById('overlay').style.display='none';document.querySelector('#overlay .modal').classList.remove('auth-modal');document.getElementById('modalAction').onclick=closeModal;}
 render();
+initializeSettings();
 initializeGoogleAuth();
 </script>
 <script src="primeflip-shopify.js?v=automatic-listing"></script>
